@@ -12,10 +12,12 @@ const database = require('./src/data/database');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const BIND_HOST = process.env.APP_BIND_HOST || undefined;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+if (process.env.APP_TRUST_PROXY === 'loopback') app.set('trust proxy', 'loopback');
 
 // Стандартные защитные HTTP-заголовки (X-Content-Type-Options, X-Frame-Options,
 // скрытие заголовка X-Powered-By и т.д.). CSP пока отключаем: страницы
@@ -70,7 +72,7 @@ app.use((err, req, res, next) => {
 });
 
 database.assertReady().then(() => {
-  app.listen(PORT, () => {
+  app.listen(PORT, BIND_HOST, () => {
     console.log(`Сайт запущен: http://localhost:${PORT}`);
     console.log(`Админка:      http://localhost:${PORT}/admin`);
     console.log(database.enabled ? 'Хранилище: PostgreSQL' : 'Хранилище: JSON');

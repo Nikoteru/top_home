@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Админка — портфолио</title>
+  <title>Админка — портфолио построенных домов</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body class="admin-body">
@@ -21,7 +21,7 @@
     <%- include('../partials/admin-public-preview', { publicPath: '/portfolio', pageTitle: 'Портфолио' }) %>
 
     <div class="admin-section-header">
-      <h2 class="admin-section-title">Портфолио — реализованные объекты</h2>
+      <h2 class="admin-section-title">Портфолио — построенные дома</h2>
       <span class="admin-section-count"><%= items.length %> шт.</span>
     </div>
 
@@ -60,11 +60,14 @@
                 <p class="admin-empty admin-empty--small">Фото объекта пока нет.</p>
               <% } %>
             </div>
-            <form method="POST" action="/admin/portfolio/<%= item.id %>" class="admin-upload-form">
+            <form method="POST" action="/admin/portfolio/<%= item.id %>" enctype="multipart/form-data" class="admin-upload-form">
               <label>Название
                 <input type="text" name="title" value="<%= item.title %>" required>
               </label>
-              <div class="admin-form-grid">
+              <div class="admin-form-grid admin-form-grid--3">
+                <label>Площадь
+                  <input type="text" name="area" value="<%= item.area || '' %>" placeholder="146 м²">
+                </label>
                 <label>Стоимость
                   <input type="text" name="price" value="<%= item.price || '' %>" placeholder="6 800 000 ₽">
                 </label>
@@ -79,6 +82,10 @@
               </p>
               <label>Описание
                 <textarea name="description" rows="5"><%= item.description || '' %></textarea>
+              </label>
+              <%- include('../partials/admin-house-parameters', { fields: getHouseParameterFields(item, content.calculator), builtHouse: true }) %>
+              <label>Дополнительные характеристики <span class="field-hint">(по одной на строку, формат «Метка: Значение»)</span>
+                <textarea name="specs" rows="4" placeholder="Год постройки: 2026&#10;Спальни: 3&#10;Санузлы: 2"><%= (item.specs || []).map(function(spec) { return spec.label + ': ' + spec.value; }).join('\n') %></textarea>
               </label>
               <div class="admin-form-actions">
                 <button type="submit" class="btn btn-accent btn-small">Сохранить</button>
@@ -144,12 +151,15 @@
     </div>
 
     <section class="admin-card admin-card--new">
-      <h3 class="admin-new-title">+ Добавить объект в портфолио</h3>
+      <h3 class="admin-new-title">+ Добавить построенный дом в портфолио</h3>
       <form method="POST" action="/admin/portfolio" enctype="multipart/form-data" class="admin-upload-form">
         <label>Название *
           <input type="text" name="title" placeholder="Например, Дом в пос. Лесной" required>
         </label>
-        <div class="admin-form-grid">
+        <div class="admin-form-grid admin-form-grid--3">
+          <label>Площадь
+            <input type="text" name="area" placeholder="146 м²">
+          </label>
           <label>Стоимость
             <input type="text" name="price" placeholder="6 800 000 ₽">
           </label>
@@ -159,6 +169,10 @@
         </div>
         <label>Описание
           <textarea name="description" rows="4" placeholder="Что построили, сроки, особенности объекта"></textarea>
+        </label>
+        <%- include('../partials/admin-house-parameters', { fields: getHouseParameterFields({}, content.calculator), builtHouse: true }) %>
+        <label>Дополнительные характеристики <span class="field-hint">(по одной на строку, формат «Метка: Значение»)</span>
+          <textarea name="specs" rows="4" placeholder="Год постройки: 2026&#10;Спальни: 3&#10;Санузлы: 2"></textarea>
         </label>
         <label>Фотографии <span class="field-hint">(можно выбрать сразу несколько; первая станет обложкой)</span>
           <input type="file" name="photos" accept="image/*" multiple>

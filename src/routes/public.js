@@ -10,6 +10,12 @@ const { ICONS } = require('../data/calcIcons');
 const { getHouseSpecs, getHouseParameterFields } = require('../utils/houseParameters');
 const { getHouseInclusions } = require('../utils/houseInclusions');
 const { stageGallery, projectMedia, portfolioMedia } = require('../utils/publicMedia');
+const { getProjectMaterials, filterProjectsByMaterial, projectCatalogUrl } = require('../utils/projectMaterials');
+const { getServiceLinks } = require('../utils/serviceNavigation');
+const { SERVICE_PAGES } = require('../data/services');
+const { OFFICE_PATH, getOfficeContacts } = require('../utils/officeContacts');
+const { getCustomerJourney } = require('../utils/customerJourney');
+const { FULL_SIZE_LAYOUTS } = require('../data/fullSizeLayouts');
 
 const individualPlanningPath = '/individual-planning';
 
@@ -42,6 +48,9 @@ const router = express.Router();
 router.use((req, res, next) => {
   res.locals.projectMedia = projectMedia;
   res.locals.portfolioMedia = portfolioMedia;
+  res.locals.getProjectMaterials = getProjectMaterials;
+  res.locals.projectCatalogUrl = projectCatalogUrl;
+  res.locals.getServiceLinks = getServiceLinks;
   next();
 });
 
@@ -65,6 +74,15 @@ router.get('/', asyncRoute(async (req, res) => {
   });
 }));
 
+router.get('/contacts', (req, res) => res.redirect(301, OFFICE_PATH));
+router.get(OFFICE_PATH, asyncRoute(async (req, res) => {
+  const content = await getContent();
+  res.render('contacts', {
+    content, officeContacts: getOfficeContacts(content), activePage: 'contacts',
+    sent: req.query.sent === '1', formError: req.query.error === '1',
+  });
+}));
+
 // Вытаскиваем число из строк вида "от 6 200 000 ₽" или "146 м²" для сортировки.
 // Если числа нет, возвращаем null — такие проекты уходят в конец списка.
 function toNumber(value) {
@@ -80,13 +98,15 @@ const PROJECT_SORTS = {
   'area-desc': { label: 'Площадь ↓', field: 'area', dir: -1 },
 };
 
-// Каталог всех проектов (не только топ-5 с главной) с сортировкой по цене/площади.
+// Каталог всех проектов с фильтром по материалу стен и сортировкой.
 router.get('/projects', asyncRoute(async (req, res) => {
   const content = await getContent();
   const sort = Object.prototype.hasOwnProperty.call(PROJECT_SORTS, req.query.sort) ? req.query.sort : 'default';
   const { field, dir } = PROJECT_SORTS[sort];
+  const catalog = getProjectMaterials(content);
+  const selectedMaterial = catalog.materials.find((material) => material.id === req.query.material) || null;
 
-  let houses = content.houses.slice();
+  const houses = filterProjectsByMaterial(content, catalog, selectedMaterial);
   if (field) {
     houses.sort((a, b) => {
       const x = toNumber(a[field]);
@@ -103,6 +123,8 @@ router.get('/projects', asyncRoute(async (req, res) => {
     houses,
     sort,
     sorts: PROJECT_SORTS,
+    materials: catalog.materials,
+    selectedMaterial,
     activePage: 'projects',
     sent: req.query.sent === '1',
     formError: req.query.error === '1',
@@ -119,6 +141,24 @@ router.get(individualPlanningPath, asyncRoute(async (req, res) => {
   });
 }));
 
+router.get('/services/*', asyncRoute(async (req, res) => {
+  const content = await getContent();
+  const servicePath = req.path.replace(/\/$/, '');
+  const service = SERVICE_PAGES.find((entry) => entry.href === servicePath);
+  if (!service) return res.status(404).render('404', { content });
+  const templates = { 'customer-journey': 'customer-journey', 'full-size-layouts': 'full-size-layouts' };
+  res.render(templates[service.id] || 'service', {
+    content,
+    service,
+    journey: service.id === 'customer-journey' ? getCustomerJourney(content) : null,
+    layouts: service.id === 'full-size-layouts' ? FULL_SIZE_LAYOUTS : null,
+    officeContacts: service.id === 'full-size-layouts' ? getOfficeContacts(content) : null,
+    activePage: service.id,
+    sent: req.query.sent === '1',
+    formError: req.query.error === '1',
+  });
+}));
+
 // Портфолио: реализованные объекты с фото, описанием, стоимостью и адресом.
 router.get('/portfolio', asyncRoute(async (req, res) => {
   const content = await getContent();
@@ -128,6 +168,8 @@ router.get('/portfolio', asyncRoute(async (req, res) => {
     activePage: 'portfolio',
   });
 }));
+
+router.get('/portfolio/photos', (req, res) => res.redirect(301, '/portfolio'));
 
 router.get('/portfolio/:id', asyncRoute(async (req, res) => {
   const content = await getContent();
@@ -141,6 +183,7 @@ router.get('/portfolio/:id', asyncRoute(async (req, res) => {
     content,
     item,
     media: portfolioMedia(item),
+    specs: getHouseSpecs(item, content.calculator).filter((spec) => spec.value && spec.value !== 'Не указано'),
     mapEmbedUrl: item.address ? `https://www.google.com/maps?q=${query}&output=embed` : null,
     mapLinkUrl: item.address ? `https://www.google.com/maps/search/?api=1&query=${query}` : null,
     otherItems: items.filter((p) => p !== item).slice(0, 3),
@@ -235,14 +278,22 @@ router.get('/houses/:id', asyncRoute(async (req, res) => {
 // и заполненное поле должно проходить валидацию формата.
 router.post('/request', requestLimiter, asyncRoute(async (req, res) => {
   const { name, phone, email, returnTo } = req.body;
-  const trimmedName = (name || '').trim();
-  const trimmedPhone = (phone || '').trim();
-  const trimmedEmail = (email || '').trim();
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
+  const trimmedPhone = typeof phone === 'string' ? phone.trim() : '';
+  const trimmedEmail = typeof email === 'string' ? email.trim() : '';
   // Разрешаем только относительный внутренний путь: "//host/..." или
   // "/\host/..." браузер трактует как переход на другой домен (open redirect),
   // поэтому такие значения отбрасываем и уходим на главную.
-  const isSafeInternalPath = (value) => /^\/(?!\/|\\)/.test(value || '');
+  const isSafeInternalPath = (value) => typeof value === 'string' && /^\/(?!\/|\\)/.test(value);
   const target = isSafeInternalPath(returnTo) ? returnTo : '/';
+  const officeEnquiry = target === OFFICE_PATH;
+  const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
+  const invalidContactType = [name, phone, email].some((value) => value !== undefined && typeof value !== 'string');
+  if (invalidContactType || (officeEnquiry && (req.body.consent !== '1' ||
+    (req.body.message !== undefined && typeof req.body.message !== 'string') ||
+    (typeof req.body.message === 'string' && req.body.message.length > 4000)))) {
+    return res.redirect(`${target}?error=1#form`);
+  }
 
   const hasContact = trimmedPhone || trimmedEmail;
   const phoneValid = !trimmedPhone || isValidRuPhone(trimmedPhone);
@@ -252,9 +303,11 @@ router.post('/request', requestLimiter, asyncRoute(async (req, res) => {
     return res.redirect(`${target}?error=1#form`);
   }
 
+  const service = SERVICE_PAGES.find((entry) => entry.href === target);
   const details = target === individualPlanningPath
     ? individualPlanningDetails(req.body.area)
-    : calcDetailsFromRequest(req.body.calc, await getContent());
+    : officeEnquiry ? `Центральный офис${message ? '\nСообщение: ' + message : ''}`
+      : service ? `Услуга: ${service.pageTitle || service.title}` : calcDetailsFromRequest(req.body.calc, await getContent());
   if (details === null) return res.redirect(`${target}?error=area#form`);
 
   await addLead({

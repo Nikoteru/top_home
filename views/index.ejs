@@ -24,7 +24,10 @@
             <% if (hero.subtitle) { %><p class="hero-subtitle"><%= hero.subtitle %></p><% } %>
             <div class="hero-actions">
               <a href="<%= homeHouses.length ? '#houses' : '/projects' %>" class="btn btn-accent">Смотреть проекты</a>
-              <a href="#form" class="btn btn-outline">Получить презентацию</a>
+              <a href="#form" class="hero-estimate">
+                <span>Получить смету</span>
+                <span class="hero-estimate__arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 12h16m-7-7 7 7-7 7" /></svg></span>
+              </a>
             </div>
           </div>
           <% const featuredHouse = homeHouses[0]; %>
@@ -150,7 +153,7 @@
 
     <%- include('partials/lead-cta', {
       ctaTitle: homeHeadings.request,
-      ctaText: 'Оставьте заявку — пришлём планировки, цены и сроки строительства по каждому дому из подборки.',
+      ctaText: 'Оставьте контакты — обсудим проект и подготовим смету строительства вашего дома.',
       returnTo: '/',
     }) %>
   </main>

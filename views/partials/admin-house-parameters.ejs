@@ -1,10 +1,11 @@
+<% const isBuiltHouse = typeof builtHouse !== 'undefined' && builtHouse; %>
 <fieldset class="admin-project-parameters">
-  <legend>Параметры проекта</legend>
+  <legend><%= isBuiltHouse ? 'Параметры построенного дома' : 'Параметры проекта' %></legend>
   <input type="hidden" name="parametersPresent" value="1">
-  <p class="field-hint">Выбранные значения появятся в таблице характеристик на странице дома и будут участвовать в подборе проектов. Варианты можно изменить в <a href="/admin/calculator/directory">справочнике калькулятора</a>.</p>
+  <p class="field-hint"><% if (isBuiltHouse) { %>Выбранные значения появятся в характеристиках объекта портфолио.<% } else { %>Выбранные значения появятся в таблице характеристик на странице дома и будут участвовать в подборе проектов.<% } %> Варианты можно изменить в <a href="/admin/calculator/directory">справочнике калькулятора</a>.</p>
 
   <% if (!fields.length) { %>
-    <p class="field-hint">Добавьте блоки и варианты в настройках подбора, чтобы задать параметры проекта.</p>
+    <p class="field-hint">Добавьте блоки и варианты в настройках подбора, чтобы задать параметры дома.</p>
   <% } %>
 
   <div class="admin-project-parameters__grid">

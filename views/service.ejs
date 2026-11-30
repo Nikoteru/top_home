@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= service.pageTitle || service.title %> — <%= content.hero.title %></title>
+  <%- include('partials/public-styles') %>
+  <link rel="stylesheet" href="/css/service.css">
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main class="service-page">
+    <section class="service-hero" aria-labelledby="service-title">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Путь к странице">
+          <a href="/">Главная</a> <span aria-hidden="true">/</span>
+          <span>Услуги</span> <span aria-hidden="true">/</span>
+          <% if (service.parent) { %>
+            <a href="<%= service.parent.href %>"><%= service.parent.title %></a> <span aria-hidden="true">/</span>
+          <% } %>
+          <span aria-current="page"><%= service.title %></span>
+        </nav>
+        <div class="service-hero__heading">
+          <span class="service-hero__icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><use href="/images/service-icons.svg#<%= service.icon %>"></use></svg></span>
+          <h1 id="service-title"><%= service.pageTitle || service.title %></h1>
+        </div>
+        <a href="#form" class="btn btn-accent service-hero__action">Обсудить задачу</a>
+      </div>
+    </section>
+
+    <% if (service.children && service.children.length) { %>
+      <section class="container service-directions" aria-labelledby="service-directions-title">
+        <h2 id="service-directions-title">Направления</h2>
+        <nav class="service-directions__links" aria-label="<%= service.title %>">
+          <% service.children.forEach(function(child) { %>
+            <a href="<%= child.href %>"><span><%= child.title %></span><span aria-hidden="true">↗</span></a>
+          <% }); %>
+        </nav>
+      </section>
+    <% } %>
+    <%- include('partials/lead-cta', { ctaTitle: 'Обсудим вашу задачу', ctaText: 'Оставьте контакты — мы свяжемся с вами и ответим на вопросы.', returnTo: service.href }) %>
+  </main>
+  <%- include('partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/form-validation.js"></script>
+</body>
+</html>

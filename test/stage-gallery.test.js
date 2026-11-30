@@ -60,11 +60,11 @@ test('the admin stage preview matches the public gallery and keeps the stored de
       '/images/site/horizon.webp',
       '/images/site/minimal.webp',
       '/images/site/horizon.webp',
-      '/images/stages/illustrations/stage-1.webp',
+      '/images/stages/illustrations/timber-stage-1.webp',
       '/images/stages/stage-1-2.svg',
       '/images/stages/stage-1-1.svg',
     ],
-    ['/images/stages/illustrations/stage-3.webp', '/images/stages/stage-3-1.svg'],
+    ['/images/stages/illustrations/timber-stage-3.webp', '/images/stages/stage-3-1.svg'],
     ['/images/stages/stage-5-2.svg'],
   ]);
   assert.match(html, />Иллюстрация</);

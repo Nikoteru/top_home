@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Весь путь клиента — <%= content.hero.title %></title>
+  <meta name="description" content="От выбора проекта и планировки до строительства, инженерных систем, отделки и готового дома. Узнайте, с чего начать и как связаны этапы.">
+  <%- include('partials/public-styles') %>
+  <link rel="stylesheet" href="/css/customer-journey.css">
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main class="journey-page">
+    <div class="container journey-breadcrumb"><nav class="breadcrumb" aria-label="Путь к странице"><a href="/">Главная</a> <span aria-hidden="true">/</span> <span>Услуги</span> <span aria-hidden="true">/</span> <span aria-current="page"><%= service.title %></span></nav></div>
+    <section class="journey-hero" aria-labelledby="service-title">
+      <div class="journey-hero__copy">
+        <p class="journey-eyebrow">Услуги</p>
+        <h1 id="service-title"><%= service.title %></h1>
+        <p class="journey-hero__lead"><%= journey.headline %></p>
+        <p class="journey-hero__intro"><%= journey.intro %></p>
+        <div class="journey-hero__actions"><a class="journey-button journey-button--light" href="/projects">Выбрать проект <span aria-hidden="true">↗</span></a><a class="journey-button journey-button--outline" href="#form">Записаться на встречу <span aria-hidden="true">→</span></a></div>
+      </div>
+      <figure class="journey-hero__image"><img src="<%= journey.heroImage %>" alt="Загородный дом с террасой" width="1120" height="840" fetchpriority="high"><figcaption class="media-caption">Иллюстрация</figcaption></figure>
+    </section>
+
+    <section class="container journey-section" aria-labelledby="journey-situations-title">
+      <div class="journey-heading"><h2 id="journey-situations-title">С чего начнём ваш путь?</h2><p>Выберите свою ситуацию — покажем подходящие услуги и следующий шаг.</p></div>
+      <div data-journey-tabs>
+        <div class="journey-situations" role="tablist" aria-label="Ваша ситуация">
+          <% journey.scenarios.forEach(function(scenario, index) { %>
+            <button class="journey-situation" type="button" role="tab" id="journey-situation-<%= index %>" aria-controls="journey-situation-panel-<%= index %>" aria-selected="<%= index === 0 %>" tabindex="<%= index === 0 ? '0' : '-1' %>">
+              <img src="<%= scenario.image %>" alt="" width="480" height="360" loading="lazy"><span class="journey-situation__copy"><strong><%= scenario.title %></strong><span><%= scenario.subtitle %></span></span><span class="journey-situation__arrow" aria-hidden="true">↗</span>
+            </button>
+          <% }); %>
+        </div>
+        <% journey.scenarios.forEach(function(scenario, index) { %>
+          <div class="journey-scenario" role="tabpanel" id="journey-situation-panel-<%= index %>" aria-labelledby="journey-situation-<%= index %>" tabindex="0" <% if (index !== 0) { %>hidden<% } %>>
+            <div class="journey-scenario__intro"><h3><%= scenario.introTitle %></h3><p><%= scenario.intro %></p><a class="journey-button" href="<%= scenario.actionHref %>"><%= scenario.actionTitle %> <span aria-hidden="true">→</span></a></div>
+            <div class="journey-service-cards"><% scenario.links.forEach(function(link) { %><a class="journey-service-card" href="<%= link.href %>"><span class="journey-service-card__icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><use href="/images/service-icons.svg#<%= link.icon %>"></use></svg></span><h4><%= link.title %></h4><p><%= link.text %></p><span class="journey-service-card__link">Подробнее <span aria-hidden="true">↗</span></span></a><% }); %></div>
+          </div>
+        <% }); %>
+      </div>
+    </section>
+
+    <section class="container journey-section journey-process" aria-labelledby="journey-process-title">
+      <div class="journey-heading"><h2 id="journey-process-title">Путь клиента — шаг за шагом</h2><p>От первого разговора до готового дома. Посмотрите, какие решения предстоят на каждом этапе.</p></div>
+      <div data-journey-tabs>
+        <div class="journey-step-tabs" role="tablist" aria-label="Этапы пути клиента"><% journey.steps.forEach(function(step, index) { %><button type="button" role="tab" id="journey-step-<%= index %>" aria-controls="journey-step-panel-<%= index %>" aria-selected="<%= index === 0 %>" tabindex="<%= index === 0 ? '0' : '-1' %>"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="/images/service-icons.svg#<%= step.icon %>"></use></svg><span><%= step.label %></span></button><% }); %></div>
+        <% journey.steps.forEach(function(step, index) { %>
+          <div class="journey-step" role="tabpanel" id="journey-step-panel-<%= index %>" aria-labelledby="journey-step-<%= index %>" tabindex="0" <% if (index !== 0) { %>hidden<% } %>>
+            <div class="journey-step__copy"><span class="journey-step__number">Шаг <%= step.number %></span><h3><%= step.title %></h3><p><%= step.text %></p><ul><% step.bullets.forEach(function(bullet) { %><li><%= bullet %></li><% }); %></ul><div class="journey-step__actions"><a class="journey-button" href="#form">Обсудить этот этап <span aria-hidden="true">→</span></a><a class="journey-text-link" href="<%= step.href %>"><%= step.linkTitle %> <span aria-hidden="true">↗</span></a></div></div>
+            <figure class="journey-step__image"><img src="<%= step.image %>" alt="" width="1120" height="840" loading="lazy"><figcaption class="media-caption">Иллюстрация</figcaption></figure>
+          </div>
+        <% }); %>
+      </div>
+    </section>
+
+    <section class="journey-principles" aria-label="Что важно на каждом этапе"><div class="container journey-principles__grid"><% journey.principles.forEach(function(principle, index) { %><article><span class="journey-principles__number" aria-hidden="true">0<%= index + 1 %></span><h2><%= principle.title %></h2><p><%= principle.text %></p></article><% }); %></div></section>
+
+    <section class="container journey-section" aria-labelledby="journey-gallery-title">
+      <div class="journey-heading"><h2 id="journey-gallery-title">Готовые дома и этапы строительства</h2><p>Посмотрите на результат и на работы, из которых складывается дом.</p></div>
+      <div class="journey-showcases">
+        <a class="journey-showcase" href="/portfolio"><div class="journey-showcase__image"><img src="<%= journey.portfolioImage %>" alt="" width="1120" height="840" loading="lazy"><% if (journey.portfolioIllustrated) { %><span class="media-caption">Иллюстрация</span><% } %></div><div class="journey-showcase__copy"><h3>Построенные дома</h3><p>Объекты, фотографии и подробности о реализованных проектах.</p><span>Смотреть портфолио <span aria-hidden="true">↗</span></span></div></a>
+        <a class="journey-showcase" href="/stages"><div class="journey-showcase__image"><img src="<%= journey.stagesImage.src %>" alt="" width="1120" height="840" loading="lazy"><% if (journey.stagesImage.kind === 'illustration') { %><span class="media-caption">Иллюстрация</span><% } %></div><div class="journey-showcase__copy"><h3>Этапы стройки</h3><p>Подготовка, фундамент, стены, кровля и инженерные системы.</p><span>Посмотреть этапы <span aria-hidden="true">↗</span></span></div></a>
+      </div>
+    </section>
+
+    <% if (journey.portfolio.length) { %><section class="container journey-section" aria-labelledby="journey-stories-title"><div class="journey-heading journey-heading--row"><div><h2 id="journey-stories-title">Дома из нашего портфолио</h2><p>Откройте объект, чтобы увидеть фотографии и описание.</p></div><a class="journey-text-link" href="/portfolio">Все объекты <span aria-hidden="true">↗</span></a></div><div class="journey-projects<%= journey.portfolio.length === 1 ? ' journey-projects--single' : '' %>"><% journey.portfolio.forEach(function(item) { %><a class="journey-project" href="/portfolio/<%= encodeURIComponent(item.id) %>"><div class="journey-project__image"><img src="<%= item.media.cover %>" alt="" width="1120" height="840" loading="lazy"><% if (item.media.illustrated) { %><span class="media-caption">Иллюстрация</span><% } %></div><div class="journey-project__copy"><span class="journey-eyebrow">Объект из портфолио</span><h3><%= item.title %></h3><% if (item.area) { %><p><%= item.area %></p><% } %><% if (item.address) { %><p><%= item.address %></p><% } %><span class="journey-text-link">Открыть объект <span aria-hidden="true">↗</span></span></div></a><% }); %></div></section><% } %>
+
+    <% if (journey.materials.length) { %><section class="container journey-section" aria-labelledby="journey-materials-title"><div class="journey-heading"><h2 id="journey-materials-title">Технологии строительства</h2><p>Сравните материалы и найдите проекты с подходящими характеристиками.</p></div><div data-journey-tabs><div class="journey-material-tabs" role="tablist" aria-label="Материалы домов"><% journey.materials.forEach(function(material, index) { %><button type="button" role="tab" id="journey-material-<%= index %>" aria-controls="journey-material-panel-<%= index %>" aria-selected="<%= index === 0 %>" tabindex="<%= index === 0 ? '0' : '-1' %>"><%= material.name %></button><% }); %></div><% journey.materials.forEach(function(material, index) { %><div class="journey-material" role="tabpanel" id="journey-material-panel-<%= index %>" aria-labelledby="journey-material-<%= index %>" tabindex="0" <% if (index !== 0) { %>hidden<% } %>><figure><img src="<%= material.image %>" alt="" width="480" height="300" loading="lazy"><% if (material.illustrated) { %><figcaption class="media-caption">Иллюстрация</figcaption><% } %></figure><div><span class="journey-eyebrow"><%= material.description %></span><h3><%= material.title %></h3><p><%= material.text %></p><a class="journey-button" href="<%= material.href %>">Смотреть проекты <span aria-hidden="true">↗</span></a></div></div><% }); %></div></section><% } %>
+
+    <% if (journey.gallery.length) { %><section class="container journey-section" aria-labelledby="journey-construction-title"><div class="journey-heading journey-heading--row"><div><h2 id="journey-construction-title">Как выглядит стройка</h2><p>Иллюстрации и фотографии отдельных этапов — от подготовки площадки до готовых конструкций.</p></div><a class="journey-text-link" href="/stages">Все этапы <span aria-hidden="true">↗</span></a></div><div class="journey-construction-grid"><% journey.gallery.forEach(function(image) { %><a href="<%= image.href %>" class="journey-construction-card"><div><img src="<%= image.src %>" alt="" width="1120" height="840" loading="lazy"><% if (image.kind === 'illustration') { %><span class="media-caption">Иллюстрация</span><% } %></div><h3><%= image.title %> <span aria-hidden="true">↗</span></h3></a><% }); %></div></section><% } %>
+
+    <section class="container journey-section journey-faq" aria-labelledby="journey-faq-title"><div class="journey-heading"><h2 id="journey-faq-title">Вопросы перед началом строительства</h2></div><div class="journey-faq__items"><% journey.faq.forEach(function(item) { %><details><summary><%= item.question %><span aria-hidden="true">+</span></summary><p><%= item.answer %></p></details><% }); %></div></section>
+
+    <%- include('partials/lead-cta', { ctaTitle: 'Обсудим ваш будущий дом', ctaText: 'Оставьте контакты — свяжемся, чтобы обсудить ваши задачи и удобное время встречи.', returnTo: service.href }) %>
+  </main>
+  <%- include('partials/footer') %>
+  <script src="/js/customer-journey.js" defer></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/form-validation.js"></script>
+</body>
+</html>

@@ -37,7 +37,8 @@ function stageGallery(stage) {
 
   const id = String(stage.id);
   if (examples.length && illustratedStages.has(id)) {
-    photos.push({ src: `/images/stages/illustrations/stage-${id}.webp`, kind: 'illustration' });
+    const illustrationName = ['1', '2', '3', '4'].includes(id) ? `timber-stage-${id}` : `stage-${id}`;
+    photos.push({ src: `/images/stages/illustrations/${illustrationName}.webp`, kind: 'illustration' });
   }
   return photos.concat(examples);
 }

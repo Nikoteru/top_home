@@ -10,6 +10,7 @@ const asyncRoute = require('../middleware/asyncRoute');
 const { getContent, saveContent } = require('../data/store');
 const { DEFAULT_HOME_HEADINGS, getHomeHeadings } = require('../data/homeHeadings');
 const { getHomePage } = require('../utils/homePage');
+const { getOfficeContacts, normalizeOfficeContacts, OfficeContactsValidationError } = require('../utils/officeContacts');
 const { getLeads, updateLeadStatus, updateLeadComment, deleteLead } = require('../data/leadsStore');
 const { getAdmin, verifyLogin, updateCredentials } = require('../data/adminStore');
 const {
@@ -407,6 +408,7 @@ async function renderContentPage(req, res, page, { error = null, status = 200 } 
     estimateUnits: page === 'calculatorDirectory' && res.locals.isSuperadmin ? await getEstimateUnits() : [],
     estimateRuns: page === 'houses' ? (await getEstimateRuns()).map(({ id, title }) => ({ id, title })) : [],
     homepage: page === 'home' ? getHomePage(content) : null,
+    ...(page === 'contacts' ? { officeContacts: getOfficeContacts(content) } : {}),
     saved: !error && req.query.saved === '1',
     error,
     newRequestsCount: await countNewLeads(),
@@ -626,17 +628,15 @@ router.post('/advantage/:id', requireAuth, withUpload(upload.single('image'), as
   res.redirect('/admin/home?saved=1');
 }));
 
-// Правка контактной информации (телефон, e-mail, адрес)
+// Контакты офиса, карта, маршруты и реквизиты одной организации.
 router.post('/contacts', requireAuth, asyncRoute(async (req, res) => {
-  const { phone, email, address } = req.body;
-  if (!phone || !phone.trim()) {
-    return renderPageError(req, res, 'contacts', 'Укажите телефон');
-  }
-
   const content = await getContent();
-  content.contacts.phone = phone.trim();
-  content.contacts.email = (email || '').trim();
-  content.contacts.address = (address || '').trim();
+  try {
+    content.contacts = normalizeOfficeContacts(req.body, content.contacts);
+  } catch (error) {
+    if (!(error instanceof OfficeContactsValidationError)) throw error;
+    return renderPageError(req, res, 'contacts', error.message);
+  }
   await saveContent(content);
   res.redirect('/admin/contacts?saved=1');
 }));
@@ -859,7 +859,7 @@ router.post('/portfolio', requireAuth, withUpload(upload.array('photos', 30), as
   if (err) return renderPageError(req, res, 'portfolio', err.message);
 
   const uploaded = (req.files || []).map((f) => `/uploads/${f.filename}`);
-  const { title, price, address, description } = req.body;
+  const { title, area, price, address, description, specs } = req.body;
   if (!title || !title.trim()) {
     return renderPageError(req, res, 'portfolio', 'Укажите название объекта');
   }
@@ -869,10 +869,13 @@ router.post('/portfolio', requireAuth, withUpload(upload.array('photos', 30), as
   const item = {
     id: nextHouseId(content.portfolio),
     title: title.trim(),
+    area: (area || '').trim(),
     price: (price || '').trim(),
     address: (address || '').trim(),
     description: (description || '').trim(),
     photos: uploaded,
+    specs: parseSpecs(specs),
+    parameters: normalizeHouseParameters(content.calculator, req.body.parameters),
   };
   content.portfolio.push(item);
   await saveContent(content);
@@ -881,12 +884,13 @@ router.post('/portfolio', requireAuth, withUpload(upload.array('photos', 30), as
 
 // Правка текстовых полей объекта. Пустые поля (кроме названия) можно
 // очистить намеренно — например, убрать цену.
-router.post('/portfolio/:id', requireAuth, asyncRoute(async (req, res) => {
+router.post('/portfolio/:id', requireAuth, withUpload(upload.none(), async (req, res, err) => {
+  if (err) return renderPageError(req, res, 'portfolio', err.message);
   const content = await getContent();
   const item = findPortfolioItem(content, req.params.id);
   if (!item) return renderPageError(req, res, 'portfolio', 'Объект не найден');
 
-  const { title, price, address, description } = req.body;
+  const { title, area, price, address, description, specs } = req.body;
   if (!title || !title.trim()) {
     return renderPageError(req, res, 'portfolio', 'Название объекта не может быть пустым');
   }
@@ -894,6 +898,11 @@ router.post('/portfolio/:id', requireAuth, asyncRoute(async (req, res) => {
   item.price = (price || '').trim();
   item.address = (address || '').trim();
   item.description = (description || '').trim();
+  if (area !== undefined) item.area = area.trim();
+  if (specs !== undefined) item.specs = parseSpecs(specs);
+  if (req.body.parametersPresent === '1') {
+    item.parameters = normalizeHouseParameters(content.calculator, req.body.parameters);
+  }
   await saveContent(content);
   portfolioRedirect(res, item.id);
 }));
@@ -1084,7 +1093,7 @@ function nextOptionId(calc) {
 // Удалённые варианты не должны вернуться у дома, если их id позднее
 // переиспользуется для другого варианта или блока калькулятора.
 function syncHouseParameters(content) {
-  content.houses.forEach((house) => {
+  [...content.houses, ...(content.portfolio || [])].forEach((house) => {
     if (house.parameters) house.parameters = normalizeHouseParameters(content.calculator, house.parameters);
   });
 }

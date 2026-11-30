@@ -1,10 +1,10 @@
 const DEFAULT_HOME_HEADINGS = {
   advantages: '5 причин выбрать одноэтажный дом',
   projects: 'Топ‑5 проектов',
-  stages: 'Как строится дом',
+  stages: 'Этапы строительства',
   design: 'Индивидуальное проектирование',
   portfolio: 'Портфолио домов',
-  request: 'Получите подробную презентацию проектов',
+  request: 'Получите смету строительства',
 };
 
 function getHomeHeadings(content) {

@@ -1,0 +1,27 @@
+{
+  "generator": "built-in image_gen",
+  "intent": "Original decorative graphics for the contacts page; not photographs of the actual office",
+  "transparent_background": true,
+  "format": "webp",
+  "width": 1120,
+  "images": [
+    {
+      "id": "hero",
+      "image": "public/images/contacts/hero.webp",
+      "height": 560,
+      "prompt": "Use case: stylized-concept. Asset type: elegant original 3D illustration for the hero banner of a home-builder contacts page. Wide landscape composition around 2:1. Completely transparent alpha background, isolated cutout objects with softly fading ambient shadows, intended to be layered over a very pale off-white #f6f8f6 page. Place the entire object cluster only in the RIGHTMOST 40 percent of the wide canvas, leaving the LEFT 60 percent completely empty transparent for an HTML heading. The cluster is an oversized elegant matte forest-green telephone handset (#37634e), a rounded forest-green chat bubble with exactly three small ivory dots, a softly sculpted ivory envelope, and a restrained small green leaf accent. Objects float together at tasteful differing angles, realistic premium soft-touch 3D materials, smooth rounded edges, bright clean diffuse studio light, subtle soft shadows. No rectangular card or background panel, no background scenery. No text, no letters, no logos, no symbols except the three dots, no watermarks, no typography. Entire objects visible with comfortable margins on top/bottom/right. This is a generic decorative graphic, not a photograph of an actual office."
+    },
+    {
+      "id": "car",
+      "image": "public/images/contacts/car.webp",
+      "height": 747,
+      "prompt": "Use case: product-mockup. Asset type: original decorative 3D vehicle cutout for a website card explaining travel by car. One elegant generic modern compact white sedan, front three-quarter view, front of the car POINTING LEFT and toward the viewer, rear extends to the right. The whole vehicle visible, comfortably centered with generous clear margins, wide 3:2 composition. Premium photoreal studio 3D render, soft diffuse lighting, matte-satin white bodywork, charcoal windows and tires, understated realistic details and balanced proportions. Fully transparent alpha background, isolated cutout with only a subtle softly fading contact shadow. No ground plane or scene, no pedestal, no buildings. No brands, logos, badges, license plate text, letters, numbers, writing, watermarks or decorative text. Empty clean front license-plate area. No people. Designed to look refined on an off-white and forest-green architecture website."
+    },
+    {
+      "id": "transit",
+      "image": "public/images/contacts/transit.webp",
+      "height": 747,
+      "prompt": "Use case: product-mockup. Asset type: original decorative 3D vehicle cutout for a website card explaining public transport. One elegant generic modern city bus, white bodywork and charcoal panoramic windshield/windows, front three-quarter view, front of bus POINTING LEFT and toward viewer, long side extends to right. Entire bus visible with comfortable clear margins, centered wide 3:2 composition. Premium photoreal studio 3D render, soft diffuse light and subtle realistic materials, restrained soft green detailing only if needed, smooth professional styling. Completely transparent alpha background, isolated cutout with a light softly fading contact shadow. No ground plane, pedestal, surrounding scene or buildings. Destination display completely blank dark glass. No brands, logos, badges, license plates, text, route names, letters, numbers or watermarks. No people. Match a refined white, ivory and forest-green architecture website."
+    }
+  ]
+}

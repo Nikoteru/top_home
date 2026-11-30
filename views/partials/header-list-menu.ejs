@@ -1,0 +1,14 @@
+<% const isContactsMenu = typeof menuKind !== 'undefined' && menuKind === 'contacts'; %>
+<details class="projects-menu portfolio-menu<%= isContactsMenu ? ' contacts-menu' : '' %>" data-navigation-menu <% if (isContactsMenu) { %>data-contacts-menu<% } else { %>data-portfolio-menu<% } %>>
+  <summary class="projects-menu__trigger<%= entries.some(function(entry) { return entry.id === currentPage; }) ? ' is-active' : '' %>"><%= title %> <span class="projects-menu__chevron" aria-hidden="true"></span></summary>
+  <div class="projects-menu__panel portfolio-menu__panel navigation-menu__panel">
+    <nav class="portfolio-menu__links" aria-label="<%= title %>">
+      <% entries.forEach(function(entry) { %>
+        <a href="<%= entry.href %>" class="portfolio-menu__link" <% if (currentPage === entry.id) { %>aria-current="page"<% } %>>
+          <span class="navigation-menu__icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><use href="/images/service-icons.svg#<%= entry.icon %>"></use></svg></span>
+          <span><%= entry.title %></span>
+        </a>
+      <% }); %>
+    </nav>
+  </div>
+</details>

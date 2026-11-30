@@ -10,7 +10,7 @@ test('the homepage editor shows the published selections and saves the design bl
   const photos = {
     hero: '/images/site/hero.webp',
     project: '/images/site/horizon.webp',
-    stage: '/images/stages/illustrations/stage-1.webp',
+    stage: '/images/stages/illustrations/timber-stage-1.webp',
     portfolio: '/images/site/minimal.webp',
     design: '/images/individual-studio.webp',
     missing: '/uploads/home-page-test-missing.webp',

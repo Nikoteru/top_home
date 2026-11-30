@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= service.title %> — <%= content.hero.title %></title>
+  <meta name="description" content="Оцените комнаты, проходы и расстановку мебели в масштабе 1:1 до начала строительства. Узнайте, что проверить в планировке, и оставьте заявку на просмотр.">
+  <%- include('partials/public-styles') %>
+  <link rel="stylesheet" href="/css/full-size-layouts.css">
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main class="fullsize-page">
+    <div class="container fullsize-breadcrumb">
+      <nav class="breadcrumb" aria-label="Путь к странице"><a href="/">Главная</a> <span aria-hidden="true">/</span> <a href="/services/customer-journey">Услуги</a> <span aria-hidden="true">/</span> <span aria-current="page"><%= service.title %></span></nav>
+    </div>
+    <section class="container fullsize-hero" aria-labelledby="service-title">
+      <div class="fullsize-hero__copy">
+        <span class="fullsize-badge"><%= layouts.eyebrow %></span>
+        <h1 id="service-title"><%= service.title %></h1>
+        <p><%= layouts.intro %></p>
+        <a class="fullsize-button fullsize-button--light" href="#form">Записаться на показ <span aria-hidden="true">→</span></a>
+        <span class="fullsize-hero__caption">От чертежа — к ощущению пространства</span>
+      </div>
+      <figure class="fullsize-hero__photo"><img src="/images/full-size-layouts/hero.webp" alt="Посетители оценивают размеры комнат на проекции планировки" width="1000" height="1250" fetchpriority="high"><figcaption class="media-caption">Иллюстрация</figcaption></figure>
+    </section>
+    <div class="container"><p class="fullsize-note">На чертеже видны метры. В натуральном масштабе проще понять, как вы будете пользоваться пространством.</p></div>
+
+    <section class="container fullsize-section" aria-labelledby="fullsize-about-title">
+      <div class="fullsize-about">
+        <div class="fullsize-about__top">
+          <div class="fullsize-about__copy"><h2 id="fullsize-about-title">О проекте</h2><p>Проекция планировки на пол помогает увидеть комнаты, дверные проёмы и расстановку мебели в натуральном масштабе.</p><% layouts.about.forEach(function(paragraph) { %><p><%= paragraph %></p><% }); %></div>
+          <div class="fullsize-gallery" data-fullsize-gallery>
+            <div class="fullsize-gallery__track" id="fullsize-gallery-track" data-fullsize-track tabindex="0" role="region" aria-label="Иллюстрации просмотра планировки">
+              <% [
+                { src: '/images/full-size-layouts/walkthrough.webp', label: 'Обсуждение комнат и проходов на проекции в масштабе 1:1' },
+                { src: '/images/full-size-layouts/consultation.webp', label: 'Обсуждение планировки с проектировщиком' },
+                { src: '/images/full-size-layouts/hero.webp', label: 'Оценка пространства будущего дома в натуральном масштабе' },
+              ].forEach(function(photo) { %>
+                <button class="fullsize-gallery__slide" type="button" data-fullsize-photo data-photo-label="<%= photo.label %>" aria-label="Открыть иллюстрацию: <%= photo.label.toLowerCase() %>"><img src="<%= photo.src %>" alt="<%= photo.label %>" width="1120" height="840" loading="lazy"><span class="media-caption">Иллюстрация</span><span class="fullsize-gallery__zoom" aria-hidden="true">↗</span></button>
+              <% }); %>
+            </div>
+            <div class="fullsize-gallery__controls"><p data-gallery-status aria-live="polite">1 / 3</p><button type="button" data-gallery-prev aria-label="Предыдущее изображение" aria-controls="fullsize-gallery-track" disabled>←</button><button type="button" data-gallery-next aria-label="Следующее изображение" aria-controls="fullsize-gallery-track">→</button></div>
+          </div>
+        </div>
+        <div class="fullsize-audiences"><% layouts.audiences.forEach(function(audience, index) { %><article><span class="fullsize-audiences__number" aria-hidden="true">0<%= index + 1 %></span><h3><%= audience.title %></h3><p><%= audience.text %></p><a href="<%= audience.href %>"><%= audience.linkTitle %> <span aria-hidden="true">↗</span></a></article><% }); %></div>
+
+        <div class="fullsize-visit">
+          <div><h2>Как попасть на просмотр</h2><p>Оставьте заявку, чтобы согласовать формат, место проведения и время. По вопросам записи можно связаться с центральным офисом.</p><dl>
+            <% if (officeContacts.phone) { %><div><dt>Телефон</dt><dd><a href="tel:<%= officeContacts.phone.replace(/[^+\d]/g, '') %>"><%= officeContacts.phone %></a></dd></div><% } %>
+            <% if (officeContacts.address) { %><div><dt>Адрес офиса</dt><dd><%= officeContacts.address %></dd></div><% } %>
+            <% if (officeContacts.hours) { %><div><dt>Режим работы офиса</dt><dd><%= officeContacts.hours %></dd></div><% } %>
+          </dl><a class="fullsize-text-link" href="/contacts/central-office">Контакты и схема проезда <span aria-hidden="true">↗</span></a></div>
+          <figure><img src="/images/full-size-layouts/consultation.webp" alt="Обсуждение пожеланий к планировке за столом с проектировщиком" width="1120" height="840" loading="lazy"><figcaption class="media-caption">Иллюстрация</figcaption></figure>
+        </div>
+        <div class="fullsize-invite"><h3>Оцените будущий дом до начала строительства</h3><p>Принесите планировку, размеры мебели и вопросы, которые хотите обсудить.</p><a class="fullsize-button fullsize-button--light" href="#form">Хочу посмотреть планировку <span aria-hidden="true">→</span></a></div>
+      </div>
+    </section>
+
+    <section class="container fullsize-section fullsize-check" aria-labelledby="fullsize-check-title">
+      <div class="fullsize-section-heading"><h2 id="fullsize-check-title">Проверьте планировку до начала стройки</h2><p>Пока решения существуют в проекте, можно обсудить расположение перегородок, проходы и мебель. Важно заранее заметить то, что будет неудобно в повседневной жизни.</p></div>
+      <div class="fullsize-check__visual"><img src="/images/full-size-layouts/walkthrough.webp" alt="План комнат в реальном масштабе на полу пространства для просмотра" width="1120" height="840" loading="lazy"><span class="media-caption">Иллюстрация</span><div class="fullsize-check__caption"><span>Почувствуйте масштаб</span><p>Пройдите от входа до кухни, оцените подход к шкафу и выход на террасу.</p></div></div>
+    </section>
+
+    <section class="container fullsize-section" aria-labelledby="fullsize-rooms-title">
+      <div class="fullsize-section-heading"><h2 id="fullsize-rooms-title">Что проверить в каждой комнате</h2><p>Выберите зону дома — подскажем, на что обратить внимание при просмотре.</p></div>
+      <div data-journey-tabs>
+        <div class="fullsize-room-tabs" role="tablist" aria-label="Зоны планировки"><% layouts.rooms.forEach(function(room, index) { %><button type="button" role="tab" id="fullsize-room-<%= index %>" aria-controls="fullsize-room-panel-<%= index %>" aria-selected="<%= index === 0 %>" tabindex="<%= index === 0 ? '0' : '-1' %>"><span aria-hidden="true">0<%= index + 1 %></span><%= room.title %></button><% }); %></div>
+        <% layouts.rooms.forEach(function(room, index) { %><div class="fullsize-room" role="tabpanel" id="fullsize-room-panel-<%= index %>" aria-labelledby="fullsize-room-<%= index %>" tabindex="0" <% if (index !== 0) { %>hidden<% } %>><div class="fullsize-room__copy"><h3><%= room.title %></h3><p><%= room.description %></p><ul><% room.checks.forEach(function(check) { %><li><%= check %></li><% }); %></ul></div><figure class="fullsize-room__plan"><%- include('partials/layout-room-plan', { room }) %><figcaption>Схема планировки для примера</figcaption></figure></div><% }); %>
+      </div>
+    </section>
+
+    <section class="container fullsize-section" aria-labelledby="fullsize-process-title">
+      <div class="fullsize-section-heading"><h2 id="fullsize-process-title">Как проходит просмотр: четыре шага</h2></div>
+      <ol class="fullsize-steps" role="list"><% layouts.steps.forEach(function(step) { %><li><span class="fullsize-steps__number" aria-hidden="true"><%= step.number %></span><div><h3><%= step.title %></h3><p><%= step.text %></p></div></li><% }); %></ol>
+      <div class="fullsize-process-action"><a class="fullsize-button" href="#form">Записаться на показ <span aria-hidden="true">→</span></a></div>
+    </section>
+
+    <section class="container fullsize-section fullsize-faq" aria-labelledby="fullsize-faq-title"><div class="fullsize-section-heading"><h2 id="fullsize-faq-title">Ответы на вопросы</h2></div><div><% layouts.faq.forEach(function(item) { %><details><summary><%= item.question %><span aria-hidden="true">+</span></summary><p><%= item.answer %></p></details><% }); %></div></section>
+
+    <%- include('partials/lead-cta', { ctaTitle: 'Запишитесь на просмотр планировки', ctaText: 'Оставьте контакты — обсудим ваш проект и уточним формат, место и условия просмотра.', returnTo: service.href }) %>
+  </main>
+  <dialog class="fullsize-lightbox" data-fullsize-lightbox aria-label="Просмотр иллюстраций планировки">
+    <div class="fullsize-lightbox__content"><button class="fullsize-lightbox__close" type="button" data-lightbox-close aria-label="Закрыть просмотр" autofocus>×</button><img data-lightbox-image alt=""><p class="fullsize-lightbox__caption">Иллюстрация просмотра планировки</p><div class="fullsize-lightbox__controls"><button type="button" data-lightbox-prev aria-label="Предыдущая иллюстрация">←</button><span data-lightbox-status aria-live="polite"></span><button type="button" data-lightbox-next aria-label="Следующая иллюстрация">→</button></div></div>
+  </dialog>
+  <%- include('partials/footer') %>
+  <script src="/js/customer-journey.js" defer></script>
+  <script src="/js/full-size-layouts.js" defer></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/form-validation.js"></script>
+</body>
+</html>

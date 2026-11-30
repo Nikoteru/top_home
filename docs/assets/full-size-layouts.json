@@ -1,0 +1,30 @@
+{
+  "generator": "built-in image_gen",
+  "transparent_background": false,
+  "purpose": "Original generated illustrations for the full-size-layouts service; not photographs of an actual provider's showroom or named people",
+  "format": "webp",
+  "quality": 84,
+  "images": [
+    {
+      "id": "hero",
+      "image": "public/images/full-size-layouts/hero.webp",
+      "width": 1000,
+      "height": 1250,
+      "prompt": "Use case: photorealistic-natural. Asset type: ORIGINAL vertical hero image for a full-size architectural-layout walkthrough service website. Portrait composition, 4:5 aspect ratio. Bright neutral architectural showroom in a large industrial hall: smooth white/light-grey floor, clean white walls, exposed charcoal ceiling and diffuse daylight. Crisp precise DARK MONOCHROME HOUSE FLOORPLAN LINES are PROJECTED FLAT ONTO THE FLOOR at REAL 1:1 SCALE, with full-size room rectangles, door swing arcs and a few furniture outlines. These are intangible projected lines on the floor, not walls or a miniature model. Generic adult couple in their thirties stand FULL BODY naturally within the projected room outlines, looking down and discussing the room sizes; charcoal and neutral casual outfits, realistic anatomy and natural hands, no identifiable real people. Human size makes the full-size projection understandable: living-room outline around four metres wide, walking passage around one metre, room boundaries continue naturally around their feet. A few simple movable WHITE WAIST-HIGH PARTITION PANELS in the distance, never full-height house walls. The lower foreground clearly shows the flat floor-plan projection. Editorial architectural photography, realistic lens/perspective, soft clean light, warm-neutral whites, restrained subtle greenery only if naturally part of showroom. Comfortable margins around both heads and shoes. Opaque white/light showroom background, not transparent. No readable text, letters, logos, partner brands, plaques, watermarks, signs, image borders or collage. Do not depict a completed furnished home interior, paper floorplan, table model, dollhouse or virtual-reality headset."
+    },
+    {
+      "id": "walkthrough",
+      "image": "public/images/full-size-layouts/walkthrough.webp",
+      "width": 1120,
+      "height": 840,
+      "prompt": "Use case: photorealistic-natural. Asset type: ORIGINAL horizontal explanatory gallery image for full-size architectural floorplan walkthrough. Landscape 4:3. Wide slightly elevated camera view across a spacious architectural showroom in a neutral industrial hall: exposed BLACK/CHARCOAL open ceiling, white clean walls, broad smooth WHITE/LIGHT-GREY FLOOR, diffuse bright daylight. A complete precise monochrome HOUSE FLOORPLAN is PROJECTED directly FLAT ON THE FLOOR at HUMAN 1:1 SCALE, covering many metres across the hall. Crisp dark room perimeter lines, door-swing arcs and simple furniture outlines are clearly visible across the foreground and centre, with credible perspective: a living-room outline roughly four by five metres and one-metre passages. Three generic adult visitors in neutral charcoal/beige casual clothing WALK BETWEEN THE PROJECTED ROOM OUTLINES and check room sizes. Only a few movable matte-WHITE WAIST-HIGH PARTITION PANELS outline selected boundaries, allowing an open view across the layout; no full-height constructed interior walls. Natural realistic human anatomy and hands, people small enough within the wide hall to make scale immediately legible. Premium realistic architectural/editorial photography, restrained white, charcoal and soft-green palette. Single image, opaque background. No readable text, letters, logos, branding, manufacturer names, signs, watermarks or collage. Absolutely not a miniature model on a table, drawing on a sheet, virtual environment, VR headsets or actual furnished house interior."
+    },
+    {
+      "id": "consultation",
+      "image": "public/images/full-size-layouts/consultation.webp",
+      "width": 1120,
+      "height": 840,
+      "prompt": "Use case: photorealistic-natural. Asset type: ORIGINAL horizontal gallery image for an architecture service offering house floorplan walkthroughs at real size. Landscape 4:3. A generic architect and an adult couple sit around a modern warm-wood meeting table in a refined bright architectural showroom meeting area, discussing an UNBRANDED HOUSE FLOORPLAN ON A LARGE DESKTOP MONITOR. The monitor is shown at a believable angle so a precise monochrome floorplan with room rectangles, door arcs and simple furniture outlines is visible, with no readable labels or text. The architect gently points at the monitor while the couple look engaged; anatomically natural hands and faces, relaxed authentic posture. People are original non-identifiable adults in charcoal and neutral casual outfits, no exact real-person likenesses. Clean white walls, a restrained soft sage-green accent panel, light warm timber furniture and soft diffuse daylight, consistent with an adjacent full-size-layout architectural showroom. A plain floorplan sheet with linework only may lie on the table. Premium realistic architectural/editorial photography, truthful human proportions, calm spacious composition, realistic lens and soft lighting. Single opaque image, no transparent background. No company branding, partner logos, text, letters, product brands, watermarks, wall slogans or collage. No claims or signs that this is a specific company's actual office."
+    }
+  ]
+}

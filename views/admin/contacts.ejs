@@ -17,25 +17,122 @@
       <div class="alert alert-error"><%= error %></div>
     <% } %>
 
-    <h2 class="admin-section-title">Контактная информация</h2>
-    <section class="admin-card">
-      <form method="POST" action="/admin/contacts" class="admin-upload-form admin-contacts-form">
-        <div class="admin-form-grid admin-form-grid--3">
-          <label>Телефон
-            <input type="text" name="phone" value="<%= content.contacts.phone %>" required>
+    <h2 class="admin-section-title">Центральный офис</h2>
+    <%- include('../partials/admin-public-preview', { publicPath: '/contacts/central-office', pageTitle: 'Центральный офис' }) %>
+    <form method="POST" action="/admin/contacts" class="admin-upload-form admin-contacts-form" data-office-map-form>
+      <fieldset class="admin-card admin-office-fields">
+        <legend>Основные данные</legend>
+        <div class="admin-office-fields__body">
+          <label>Название офиса
+            <input type="text" name="officeTitle" value="<%= officeContacts.officeTitle %>" maxlength="120">
           </label>
-          <label>E-mail
-            <input type="email" name="email" value="<%= content.contacts.email %>">
+          <label>Вступительный текст
+            <textarea name="pageIntro" rows="2" maxlength="1000"><%= officeContacts.pageIntro %></textarea>
           </label>
-          <label>Адрес
-            <input type="text" name="address" value="<%= content.contacts.address %>">
+          <div class="admin-form-grid admin-form-grid--3">
+            <label>Телефон
+              <input type="text" name="phone" value="<%= officeContacts.phone %>" maxlength="100" autocomplete="tel" required>
+            </label>
+            <label>E-mail
+              <input type="email" name="email" value="<%= officeContacts.email %>" maxlength="254" autocomplete="email">
+            </label>
+          </div>
+          <label>Режим работы
+            <textarea name="hours" rows="2" maxlength="1000"><%= officeContacts.hours %></textarea>
+          </label>
+          <label>Почтовый адрес
+            <textarea name="postalAddress" rows="2" maxlength="600"><%= officeContacts.postalAddress %></textarea>
           </label>
         </div>
-        <div class="admin-form-actions">
-          <button type="submit" class="btn btn-accent btn-small">Сохранить контакты</button>
+      </fieldset>
+
+      <fieldset class="admin-card admin-office-fields">
+        <legend>Офис на карте Google</legend>
+        <div class="admin-office-fields__body">
+          <label>Адрес офиса
+            <textarea name="address" rows="2" maxlength="600" data-office-location><%= officeContacts.address %></textarea>
+          </label>
+          <div class="admin-form-grid admin-form-grid--3">
+            <label>Широта
+              <input type="text" name="latitude" value="<%= officeContacts.latitude %>" inputmode="decimal" maxlength="40" aria-describedby="office-coordinates-hint" data-office-location>
+            </label>
+            <label>Долгота
+              <input type="text" name="longitude" value="<%= officeContacts.longitude %>" inputmode="decimal" maxlength="40" aria-describedby="office-coordinates-hint" data-office-location>
+            </label>
+            <label>Масштаб карты
+              <input type="number" name="mapZoom" value="<%= officeContacts.mapZoom %>" min="3" max="20" step="1" required data-office-location>
+            </label>
+          </div>
+          <p class="muted" id="office-coordinates-hint">Для точной отметки укажите обе координаты, используя точку или запятую. Если координаты не заданы, карта найдёт офис по адресу.</p>
+          <p class="muted" data-office-map-status role="status"><%= officeContacts.mapEmbedUrl ? 'Предпросмотр карты обновляется при изменении адреса, координат и масштаба.' : 'Укажите адрес или координаты, чтобы увидеть офис на карте.' %></p>
+          <iframe class="admin-office-map" data-office-map-preview <% if (officeContacts.mapEmbedUrl) { %>src="<%= officeContacts.mapEmbedUrl %>"<% } else { %>hidden<% } %> title="Предпросмотр расположения офиса на карте Google" width="100%" height="360" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+          <a href="<%= officeContacts.mapLinkUrl || '#' %>" class="admin-map-check" data-office-map-link target="_blank" rel="noopener noreferrer" <% if (!officeContacts.mapLinkUrl) { %>hidden<% } %>>Открыть отметку в Google Картах</a>
         </div>
-      </form>
-    </section>
+      </fieldset>
+
+      <fieldset class="admin-card admin-office-fields">
+        <legend>Как добраться</legend>
+        <div class="admin-office-fields__body">
+          <label>Вступительный текст раздела
+            <textarea name="directionsIntro" rows="2" maxlength="2000"><%= officeContacts.directionsIntro %></textarea>
+          </label>
+          <label>На автомобиле
+            <textarea name="carDirections" rows="5" maxlength="6000"><%= officeContacts.carDirections %></textarea>
+          </label>
+          <label>На общественном транспорте
+            <textarea name="transportDirections" rows="5" maxlength="6000"><%= officeContacts.transportDirections %></textarea>
+          </label>
+          <label>Ссылка на схему проезда в PDF
+            <input type="url" name="directionsUrl" value="<%= officeContacts.directionsUrl %>" maxlength="2048" inputmode="url" aria-describedby="office-directions-hint">
+          </label>
+          <p class="muted" id="office-directions-hint">Необязательная полная ссылка, начинающаяся с https:// или http://.</p>
+        </div>
+      </fieldset>
+
+      <fieldset class="admin-card admin-office-fields">
+        <legend>Реквизиты организации</legend>
+        <div class="admin-office-fields__body">
+          <label>Наименование организации
+            <input type="text" name="requisites[companyName]" value="<%= officeContacts.requisites.companyName %>" maxlength="300" autocomplete="organization">
+          </label>
+          <div class="admin-form-grid admin-form-grid--3">
+            <label>ИНН
+              <input type="text" name="requisites[inn]" value="<%= officeContacts.requisites.inn %>" maxlength="20" inputmode="numeric">
+            </label>
+            <label>КПП
+              <input type="text" name="requisites[kpp]" value="<%= officeContacts.requisites.kpp %>" maxlength="20" inputmode="numeric">
+            </label>
+            <label>ОГРН
+              <input type="text" name="requisites[ogrn]" value="<%= officeContacts.requisites.ogrn %>" maxlength="30" inputmode="numeric">
+            </label>
+          </div>
+          <label>Юридический адрес
+            <textarea name="requisites[legalAddress]" rows="2" maxlength="1000"><%= officeContacts.requisites.legalAddress %></textarea>
+          </label>
+          <label>Банк
+            <input type="text" name="requisites[bankName]" value="<%= officeContacts.requisites.bankName %>" maxlength="300">
+          </label>
+          <div class="admin-form-grid admin-form-grid--3">
+            <label>БИК
+              <input type="text" name="requisites[bik]" value="<%= officeContacts.requisites.bik %>" maxlength="20" inputmode="numeric">
+            </label>
+            <label>Расчётный счёт
+              <input type="text" name="requisites[account]" value="<%= officeContacts.requisites.account %>" maxlength="40" inputmode="numeric">
+            </label>
+            <label>Корреспондентский счёт
+              <input type="text" name="requisites[correspondentAccount]" value="<%= officeContacts.requisites.correspondentAccount %>" maxlength="40" inputmode="numeric">
+            </label>
+          </div>
+          <label>Дополнительная информация
+            <textarea name="requisites[description]" rows="3" maxlength="3000"><%= officeContacts.requisites.description %></textarea>
+          </label>
+        </div>
+      </fieldset>
+      <div class="admin-form-actions">
+        <button type="submit" class="btn btn-accent btn-small">Сохранить контакты</button>
+      </div>
+    </form>
   </main>
+  <script src="/js/admin-contacts.js" defer></script>
 </body>
 </html>

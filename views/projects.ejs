@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Все проекты — <%= content.hero.title %></title>
+  <title><%= selectedMaterial ? selectedMaterial.title + ' — ' : '' %>Все проекты — <%= content.hero.title %></title>
   <meta name="description" content="Каталог проектов современных одноэтажных домов: цены, площади, характеристики.">
   <%- include('partials/public-styles') %>
 </head>
@@ -24,17 +24,36 @@
           одноэтажных домов
         </p>
       </div>
-      <% if (houses.length > 1) { %>
+      <% if (content.houses.length > 1) { %>
         <nav class="projects-sort" aria-label="Сортировка">
           <% Object.keys(sorts).forEach(function(key) { %>
-            <a href="/projects<%= key === 'default' ? '' : '?sort=' + key %>" class="sort-chip <%= sort === key ? 'is-active' : '' %>"><%= sorts[key].label %></a>
+            <a href="<%= projectCatalogUrl({ material: selectedMaterial?.id, sort: key }) %>" class="sort-chip <%= sort === key ? 'is-active' : '' %>" <%= sort === key ? 'aria-current=true' : '' %>><%= sorts[key].label %></a>
           <% }); %>
         </nav>
       <% } %>
     </div>
 
+    <% if (materials.length) { %>
+      <div class="projects-materials">
+        <span class="projects-materials__label">Материал дома</span>
+        <nav class="projects-materials__options" aria-label="Фильтр проектов по материалу">
+          <a href="<%= projectCatalogUrl({ sort }) %>" class="sort-chip <%= !selectedMaterial ? 'is-active' : '' %>" <%= !selectedMaterial ? 'aria-current=true' : '' %>>Все материалы</a>
+          <% materials.forEach(function(material) { %>
+            <a href="<%= projectCatalogUrl({ material: material.id, sort }) %>" class="sort-chip <%= selectedMaterial?.id === material.id ? 'is-active' : '' %>" <%= selectedMaterial?.id === material.id ? 'aria-current=true' : '' %>><%= material.name %></a>
+          <% }); %>
+        </nav>
+      </div>
+    <% } %>
+
     <% if (houses.length === 0) { %>
-      <p class="projects-empty">Проекты скоро появятся.</p>
+      <% if (selectedMaterial) { %>
+        <div class="projects-empty">
+          <p>Проектов по выбранному материалу пока нет.</p>
+          <a href="<%= projectCatalogUrl({ sort }) %>" class="btn btn-outline">Показать все проекты</a>
+        </div>
+      <% } else { %>
+        <p class="projects-empty">Проекты скоро появятся.</p>
+      <% } %>
     <% } else { %>
       <div class="houses-grid">
         <% houses.forEach(function(house) { %>

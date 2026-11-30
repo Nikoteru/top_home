@@ -1,16 +1,21 @@
 <header class="site-header">
   <div class="container header-inner">
     <a href="/" class="logo">Топ<span>5</span>Домов</a>
-    <% const currentPage = typeof activePage === 'undefined' ? '' : activePage; %>
+    <%
+      const currentPage = typeof activePage === 'undefined' ? '' : activePage;
+      const navigationMaterials = getProjectMaterials(content).materials;
+      const currentMaterial = typeof selectedMaterial === 'undefined' ? null : selectedMaterial;
+    %>
     <nav class="main-nav" aria-label="Основная навигация">
-      <%- include('header-links', { currentPage }) %>
+      <%- include('header-links', { currentPage, navigationMaterials, currentMaterial, navigationId: 'desktop' }) %>
     </nav>
     <details class="mobile-nav">
       <summary>Меню</summary>
       <nav class="mobile-nav__links" aria-label="Основная навигация">
-        <%- include('header-links', { currentPage }) %>
+        <%- include('header-links', { currentPage, navigationMaterials, currentMaterial, navigationId: 'mobile' }) %>
       </nav>
     </details>
     <a class="phone" href="tel:<%= content.contacts.phone.replace(/[^+\d]/g, '') %>"><%= content.contacts.phone %></a>
   </div>
 </header>
+<script src="/js/project-navigation.js" defer></script>

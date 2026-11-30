@@ -7,7 +7,7 @@
   </a>
   <div class="house-card__body">
     <h3><a href="<%= href %>" class="house-card__title-link"><%= item.title %></a></h3>
-    <% if (item.price) { %><div class="house-card__meta"><strong><%= item.price %></strong></div><% } %>
+    <% if (item.area || item.price) { %><div class="house-card__meta"><% if (item.area) { %><span><%= item.area %></span><% } %><% if (item.price) { %><strong><%= item.price %></strong><% } %></div><% } %>
     <% if (showAddress && item.address) { %><p class="portfolio-card__address"><%= item.address %></p><% } %>
     <a href="<%= href %>" class="btn btn-outline">Смотреть объект</a>
   </div>

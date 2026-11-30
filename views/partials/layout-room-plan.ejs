@@ -1,0 +1,31 @@
+<svg class="fullsize-plan" viewBox="0 0 640 440" role="img" aria-label="Пример планировки дома. Выделена зона: <%= room.title.toLowerCase() %>" xmlns="http://www.w3.org/2000/svg">
+  <rect x="16" y="16" width="608" height="408" rx="8" fill="#fff" />
+  <rect x="24" y="24" width="272" height="182" fill="<%= room.id === 'kitchen-dining' ? '#cfe3d5' : '#f3f5f2' %>" />
+  <rect x="24" y="214" width="272" height="202" fill="<%= room.id === 'living-terrace' ? '#cfe3d5' : '#f3f5f2' %>" />
+  <rect x="304" y="24" width="312" height="242" fill="<%= room.id === 'bedroom-storage' ? '#cfe3d5' : '#f3f5f2' %>" />
+  <rect x="304" y="274" width="152" height="142" fill="<%= room.id === 'bathroom' ? '#cfe3d5' : '#f3f5f2' %>" />
+  <rect x="464" y="274" width="152" height="142" fill="#f3f5f2" />
+  <g fill="none" stroke="#4c6456" stroke-width="6" stroke-linecap="square">
+    <path d="M20 20h600v400H20V20Zm280 0v100m0 80v220M20 210h90m80 0h110m0 60h200m60 0h60M460 270v70m0 60v20" />
+  </g>
+  <g fill="none" stroke="#93a89b" stroke-width="2">
+    <path d="M110 210v-75a75 75 0 0 1 75 75M300 120h-75a75 75 0 0 0 75 75M500 270v65a65 65 0 0 0 65-65M460 340h60a60 60 0 0 1-60 60" />
+  </g>
+  <g fill="#fff" stroke="#7c9484" stroke-width="2">
+    <path d="M44 44h228v34H78v80H44V44Z" />
+    <rect x="190" y="50" width="54" height="22" rx="2" /><circle cx="203" cy="57" r="3" /><circle cx="229" cy="57" r="3" /><circle cx="203" cy="66" r="3" /><circle cx="229" cy="66" r="3" />
+    <ellipse cx="112" cy="61" rx="20" ry="10" />
+    <rect x="133" y="119" width="105" height="48" rx="7" /><path d="M147 119v-9h20v9m35 0v-9h20v9m-75 48v9h20v-9m35 0v9h20v-9" />
+    <rect x="53" y="260" width="147" height="56" rx="8" /><path d="M53 274h147m-97 0v42m48-42v42" />
+    <rect x="94" y="338" width="68" height="31" rx="6" /><rect x="260" y="269" width="15" height="100" rx="2" />
+    <rect x="337" y="64" width="164" height="116" rx="6" /><path d="M337 108h164" /><rect x="347" y="74" width="65" height="24" rx="4" /><rect x="425" y="74" width="65" height="24" rx="4" />
+    <rect x="544" y="49" width="49" height="165" /><path d="M544 104h49m-49 55h49" />
+    <rect x="386" y="291" width="52" height="61" rx="3" /><path d="m386 291 52 61m0-61-52 61" />
+    <rect x="322" y="367" width="44" height="25" rx="4" /><ellipse cx="344" cy="379" rx="13" ry="7" />
+    <rect x="326" y="296" width="26" height="15" rx="3" /><ellipse cx="339" cy="327" rx="13" ry="17" />
+    <rect x="573" y="293" width="25" height="70" /><path d="M526 355v35m-8-9 8 9 8-9" />
+  </g>
+  <g fill="#3d5e49" font-family="Manrope, sans-serif" font-size="19" text-anchor="middle">
+    <text x="161" y="193">Кухня-столовая</text><text x="160" y="402">Гостиная</text><text x="455" y="245">Спальня</text><text x="380" y="410" font-size="16">Санузел</text><text x="540" y="412" font-size="16">Вход</text>
+  </g>
+</svg>

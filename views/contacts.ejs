@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Контакты — <%= officeContacts.officeTitle %> — <%= content.hero.title %></title>
+  <meta name="description" content="<%= officeContacts.pageIntro %>">
+  <%- include('partials/public-styles') %>
+  <link rel="stylesheet" href="/css/contacts.css">
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main class="contacts-page">
+    <div class="container contacts-heading">
+      <nav class="breadcrumb" aria-label="Путь к странице"><a href="/">Главная</a> <span aria-hidden="true">/</span> <a href="/contacts">Контакты</a> <span aria-hidden="true">/</span> <span aria-current="page"><%= officeContacts.officeTitle %></span></nav>
+      <div class="contacts-banner">
+        <div class="contacts-banner__copy"><h1>Контакты</h1><% if (officeContacts.pageIntro) { %><p><%= officeContacts.pageIntro %></p><% } %></div>
+        <img class="contacts-banner__art" src="/images/contacts/hero.webp" alt="" width="1120" height="560" fetchpriority="high">
+      </div>
+      <nav class="contacts-offices" aria-label="Наши офисы"><a href="/contacts/central-office" aria-current="page"><span class="contacts-offices__icon" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="/images/service-icons.svg#office"></use></svg></span><%= officeContacts.officeTitle %></a></nav>
+    </div>
+    <section class="contacts-location" aria-labelledby="office-title">
+      <div class="contacts-office">
+        <h2 id="office-title"><%= officeContacts.officeTitle %></h2>
+        <div class="contacts-office__phone-row"><a class="contacts-phone" href="tel:<%= officeContacts.phone.replace(/[^+\d]/g, '') %>"><%= officeContacts.phone %></a>
+        <% if (officeContacts.hours) { %><p class="contacts-hours"><span aria-hidden="true">◷</span> <%= officeContacts.hours %></p><% } %>
+        </div>
+        <dl class="contacts-facts">
+          <% [
+            { label: 'Адрес', value: officeContacts.address },
+            { label: 'Координаты', value: officeContacts.coordinatesLabel },
+            { label: 'Почтовый адрес', value: officeContacts.postalAddress },
+            { label: 'Почта', value: officeContacts.email, email: true },
+          ].filter(function(row) { return row.value; }).forEach(function(row) { %>
+            <div class="contacts-fact"><dt><%= row.label %></dt><dd>
+              <% if (row.email) { %><a href="mailto:<%= row.value %>"><%= row.value %></a><% } else { %><span><%= row.value %></span><% } %>
+              <button type="button" class="contacts-copy" data-copy-value="<%= row.value %>" aria-label="Скопировать: <%= row.label.toLowerCase() %>"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="/images/service-icons.svg#copy"></use></svg></button>
+            </dd></div>
+          <% }); %>
+        </dl>
+        <div class="contacts-office__actions">
+          <% if (officeContacts.mapLinkUrl) { %><a class="btn btn-accent" href="<%= officeContacts.mapLinkUrl %>" target="_blank" rel="noopener noreferrer">Открыть в Google Картах <span aria-hidden="true">↗</span></a><% } %>
+          <% if (officeContacts.directionsUrl) { %><a class="contacts-download" href="<%= officeContacts.directionsUrl %>" target="_blank" rel="noopener noreferrer">Скачать схему проезда <span aria-hidden="true">↓</span></a><% } %>
+        </div>
+        <p class="contacts-copy-status" data-copy-status role="status" aria-live="polite"></p>
+      </div>
+      <div class="contacts-map">
+        <% if (officeContacts.mapEmbedUrl) { %>
+          <iframe src="<%= officeContacts.mapEmbedUrl %>" title="Расположение офиса на Google Картах" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <% } else { %>
+          <div class="contacts-map__empty"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="/images/service-icons.svg#office"></use></svg><p>Позвоните нам — подскажем, как добраться до офиса.</p></div>
+        <% } %>
+      </div>
+    </section>
+    <section class="container contacts-directions" aria-labelledby="directions-title">
+      <div class="contacts-section-heading"><h2 id="directions-title">Как добраться</h2><p><%= officeContacts.directionsIntro || 'Выберите удобный способ добраться до нашего офиса.' %></p></div>
+      <div class="contacts-directions__grid">
+        <% [
+          { title: 'На автомобиле', icon: 'car', text: officeContacts.carDirections, href: officeContacts.drivingUrl },
+          { title: 'Общественным транспортом', icon: 'transit', text: officeContacts.transportDirections, href: officeContacts.transitUrl },
+        ].forEach(function(direction) { %>
+          <details class="contacts-direction">
+            <summary><span class="contacts-direction__title"><%= direction.title %></span><img class="contacts-direction__art" src="/images/contacts/<%= direction.icon === 'car' ? 'car' : 'transit' %>.webp" alt="" width="720" height="540" loading="lazy"><span class="contacts-direction__chevron" aria-hidden="true">→</span></summary>
+            <div class="contacts-direction__body">
+              <% if (direction.text) { %><p><%= direction.text %></p><% } %>
+              <% if (direction.href) { %><a href="<%= direction.href %>" target="_blank" rel="noopener noreferrer">Построить маршрут в Google Картах <span aria-hidden="true">↗</span></a><% } else { %><a href="tel:<%= officeContacts.phone.replace(/[^+\d]/g, '') %>">Уточнить маршрут по телефону</a><% } %>
+            </div>
+          </details>
+        <% }); %>
+      </div>
+    </section>
+    <section class="container contacts-feedback" id="form" aria-labelledby="request-title">
+      <div class="contacts-feedback__inner">
+        <div class="contacts-feedback__copy"><h2 id="request-title">Поделитесь идеей, вопросом или просьбой</h2>
+        <form action="/request" method="POST" class="contacts-form" data-lead-form>
+          <input type="hidden" name="returnTo" value="/contacts/central-office">
+          <%- include('partials/lead-contact-fields') %>
+          <label class="contacts-form__message">Комментарий<textarea name="message" rows="4" maxlength="4000" placeholder="Расскажите, чем мы можем помочь"></textarea></label>
+          <p class="contacts-form__hint" data-form-hint aria-live="polite">Укажите телефон или e-mail — достаточно одного варианта.</p>
+          <label class="contacts-consent"><input type="checkbox" name="consent" value="1" required><span>Я согласен на обработку персональных данных</span></label>
+          <% if (sent) { %><p class="contacts-form__status" role="status">Спасибо! Ваше сообщение отправлено. Мы свяжемся с вами.</p><% } %>
+          <% if (formError) { %><p class="contacts-form__status contacts-form__status--error" role="alert">Проверьте имя, телефон или e-mail и согласие на обработку данных. Комментарий — до 4000 символов.</p><% } %>
+          <button type="submit" class="contacts-submit"><span>Отправить</span><span aria-hidden="true">→</span></button>
+        </form>
+        </div>
+        <figure class="contacts-feedback__visual"><img src="/images/site/hero.webp" alt="" width="1120" height="840" loading="lazy"><figcaption class="media-caption">Иллюстрация</figcaption></figure>
+      </div>
+    </section>
+    <section class="container contacts-requisites" aria-labelledby="requisites-title">
+      <h2 id="requisites-title">Реквизиты</h2>
+      <% if (officeContacts.requisites.companyName || officeContacts.requisitesRows.length || officeContacts.requisites.description) { %>
+        <div class="contacts-company">
+          <% if (officeContacts.requisites.companyName) { %><h3><%= officeContacts.requisites.companyName %></h3><% } %>
+          <% if (officeContacts.requisites.description) { %><p class="contacts-company__description"><%= officeContacts.requisites.description %></p><% } %>
+          <dl class="contacts-company__details"><% officeContacts.requisitesRows.forEach(function(row) { %><div><dt><%= row.label %></dt><dd><%= row.value %></dd></div><% }); %></dl>
+        </div>
+      <% } else { %><p class="contacts-requisites__empty">Реквизиты можно запросить по телефону или электронной почте.</p><% } %>
+    </section>
+  </main>
+  <%- include('partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/form-validation.js"></script>
+  <script src="/js/contacts.js" defer></script>
+</body>
+</html>
