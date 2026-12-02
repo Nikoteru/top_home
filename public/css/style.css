@@ -1,3 +1,12 @@
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/fonts/cormorant-garamond-cyrillic-600.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
 :root {
   --bg: #ffffff;
   --bg-soft: #f7f5f2;
@@ -80,7 +89,7 @@ a { color: inherit; text-decoration: none; }
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: 10px;
+  gap: 12px;
   width: fit-content;
   color: #355423;
   font-weight: 700;
@@ -90,11 +99,41 @@ a { color: inherit; text-decoration: none; }
   white-space: nowrap;
 }
 .logo__mark { display: block; flex: none; width: 48px; height: 48px; object-fit: contain; }
-.logo__name { color: inherit; }
+.logo__signature { display: grid; gap: 5px; }
+.logo__name {
+  color: inherit;
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 36px;
+  font-style: normal;
+  font-weight: 600;
+  font-synthesis: none;
+  letter-spacing: .025em;
+  line-height: .88;
+}
+.logo__tagline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #647050;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: .16em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.logo__tagline::before { content: ''; width: 13px; height: 1px; background: #ad8b59; }
 .logo--light { color: #fff; }
 .logo--light .logo__mark { width: 56px; height: 56px; padding: 6px; border-radius: 12px; background: #fff; }
+.logo--light .logo__name { font-size: 39px; }
+.logo--light .logo__tagline { color: #c3d0be; }
+.logo--light .logo__tagline::before { background: #c8ab7e; }
 .logo--admin .logo__mark { width: 34px; height: 34px; }
+.logo--admin .logo__signature { gap: 0; }
+.logo--admin .logo__name { font-size: 28px; line-height: 1; }
+.logo--admin .logo__tagline { display: none; }
 .logo--login { margin-bottom: 26px; font-size: 24px; font-weight: 800; }
+.logo--login .logo__name { font-size: 40px; }
 .main-nav { display: flex; gap: clamp(14px, 2vw, 28px); flex: 1; min-width: 0; align-items: center; justify-content: center; }
 .main-nav a { color: var(--text-muted); font-size: 15px; }
 .main-nav a:hover { color: var(--accent); }
