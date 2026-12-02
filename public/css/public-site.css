@@ -140,36 +140,38 @@ body { font-family: Manrope, 'Segoe UI', sans-serif; line-height: 1.55; }
   .projects-menu__image img, .projects-menu__chevron, .projects-menu a.projects-menu__all { transition: none; }
 }
 
-.portfolio-menu__links { display: grid; gap: 4px; }
-.portfolio-menu .portfolio-menu__link { display: flex; align-items: center; gap: 18px; min-width: 0; padding: 8px 10px; border: 0; border-radius: 20px; color: #3e4741; font-size: 18px; font-weight: 500; line-height: 1.4; text-align: left; }
+.portfolio-menu__links { display: grid; gap: 2px; }
+.portfolio-menu .portfolio-menu__link { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 5px 8px; border: 0; border-radius: 12px; color: #3e4741; font-size: 16px; font-weight: 500; line-height: 1.4; text-align: left; }
 .portfolio-menu .portfolio-menu__link:is(:hover, :focus-visible, [aria-current]) { color: #206547; background: #f0f5f1; }
 .portfolio-menu__link:is(:hover, :focus-visible, [aria-current]) .navigation-menu__icon { background: #fff; }
 
 .projects-menu > .navigation-menu__panel {
   inset: 100% auto auto 50%;
-  width: min(600px, calc(100vw - 40px));
+  width: min(460px, calc(100vw - 40px));
   max-height: calc(100dvh - var(--header-height) - 12px);
-  padding: 14px;
+  padding: 8px;
   border: 1px solid #e6ebe7;
-  border-radius: 26px;
+  border-radius: 18px;
   box-shadow: 0 18px 48px rgba(29, 48, 39, .18);
   transform: translateX(-50%);
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-.services-menu__links { display: grid; gap: 4px; }
-.services-menu__item { min-width: 0; border-radius: 20px; }
-.services-menu__row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.portfolio-menu > .navigation-menu__panel { width: min(360px, calc(100vw - 40px)); }
+.contacts-menu > .navigation-menu__panel { width: min(300px, calc(100vw - 40px)); }
+.services-menu__links { display: grid; gap: 2px; }
+.services-menu__item { min-width: 0; border-radius: 12px; }
+.services-menu__row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; }
 .services-menu .services-menu__link {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
   padding: 0;
   border: 0;
   color: #3e4741;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.4;
   text-align: left;
@@ -178,31 +180,31 @@ body { font-family: Manrope, 'Segoe UI', sans-serif; line-height: 1.55; }
   display: grid;
   flex: none;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
   color: #337548;
   background: #f0f5f1;
 }
-.navigation-menu__icon svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.navigation-menu__icon svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .services-menu__toggle {
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   color: #287054;
   background: #f0f5f1;
   cursor: pointer;
 }
-.services-menu__toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease; }
+.services-menu__toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease; }
 .services-menu__toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.services-menu__children { display: grid; gap: 2px; margin: 0; padding: 0 18px 14px 84px; list-style: none; }
+.services-menu__children { display: grid; gap: 0; margin: 0; padding: 0 12px 8px 60px; list-style: none; }
 .services-menu__children[hidden] { display: none; }
-.services-menu .services-menu__children a { display: block; padding: 9px 0; border: 0; color: #3e4741; font-size: 17px; line-height: 1.45; text-align: left; }
+.services-menu .services-menu__children a { display: block; min-height: 32px; padding: 5px 0; border: 0; color: #3e4741; font-size: 14px; line-height: 1.4; text-align: left; }
 .services-menu__item.is-expanded { background: #f0f5f1; }
 .services-menu__item.is-expanded :is(.services-menu__icon, .services-menu__toggle) { background: #fff; }
 .services-menu__item.is-expanded .services-menu__link { color: #206547; }
@@ -212,15 +214,15 @@ body { font-family: Manrope, 'Segoe UI', sans-serif; line-height: 1.55; }
 .services-menu__children a[aria-current] { font-weight: 650; }
 
 @media (max-width: 860px) {
-  .portfolio-menu .portfolio-menu__link { gap: 12px; padding: 8px; font-size: 15px; }
-  .projects-menu > .navigation-menu__panel { width: 100%; max-height: none; margin: 2px 0 12px; padding: 8px 0; overflow: visible; border-radius: 20px; box-shadow: none; transform: none; }
-  .services-menu__row { gap: 6px; padding: 8px; }
-  .services-menu .services-menu__link { gap: 12px; font-size: 15px; }
-  .navigation-menu__icon { width: 46px; height: 46px; border-radius: 13px; }
-  .navigation-menu__icon svg { width: 29px; height: 29px; }
-  .services-menu__toggle { width: 40px; height: 40px; border-radius: 11px; }
-  .services-menu__children { padding: 0 14px 10px 66px; }
-  .services-menu .services-menu__children a { padding: 8px 0; font-size: 14px; }
+  .portfolio-menu .portfolio-menu__link { gap: 10px; padding: 4px 6px; font-size: 14px; }
+  .projects-menu > .navigation-menu__panel { width: 100%; max-height: none; margin: 2px 0 8px; padding: 6px 0; overflow: visible; border-radius: 16px; box-shadow: none; transform: none; }
+  .services-menu__row { gap: 6px; padding: 4px 6px; }
+  .services-menu .services-menu__link { gap: 10px; font-size: 14px; }
+  .navigation-menu__icon { width: 36px; height: 36px; border-radius: 10px; }
+  .navigation-menu__icon svg { width: 23px; height: 23px; }
+  .services-menu__toggle { width: 36px; height: 36px; border-radius: 10px; }
+  .services-menu__children { padding: 0 10px 6px 52px; }
+  .services-menu .services-menu__children a { min-height: 36px; padding: 6px 0; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .services-menu__toggle svg { transition: none; }
