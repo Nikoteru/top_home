@@ -1,34 +1,32 @@
 const { normalizeHouseParameters } = require('./houseParameters');
 const { projectMedia } = require('./publicMedia');
+const { MATERIAL_TYPES, getOptionMaterial, isWallBlock, normalizeCalculatorMaterials } = require('../data/projectMaterialTypes');
 
-const materialTypes = [
-  { id: 'wood', icon: 'timber', name: 'Деревянные', image: '/images/materials/wood.webp' },
-  { id: 'ceramic', icon: 'ceramic', name: 'Керамические', image: '/images/materials/ceramic.webp' },
-  { id: 'aerated-concrete', icon: 'block', name: 'Газобетонные', image: '/images/materials/aerated-concrete.webp' },
-  { id: 'brick', icon: 'brick', name: 'Кирпичные', image: '/images/materials/brick.webp' },
-  { id: 'frame', icon: 'frame', name: 'Каркасные', image: '/images/materials/frame.webp' },
-];
+const materialCards = {
+  'glued-timber': { name: 'Клеёный брус', title: 'Дома из клеёного бруса', image: '/images/materials/wood.webp' },
+  'rounded-log': { name: 'Оцилиндрованное бревно', title: 'Дома из оцилиндрованного бревна', image: '/images/materials/rounded-log.webp' },
+  ceramic: { name: 'Керамические', title: 'Керамические дома', image: '/images/materials/ceramic.webp' },
+  'aerated-concrete': { name: 'Газобетонные', title: 'Газобетонные дома', image: '/images/materials/aerated-concrete.webp' },
+  brick: { name: 'Кирпичные', title: 'Кирпичные дома', image: '/images/materials/brick.webp' },
+  frame: { name: 'Каркасные', title: 'Каркасные дома', image: '/images/materials/frame.webp' },
+};
 
 function getProjectMaterials(content) {
-  const blocks = content.calculator?.blocks || [];
-  const walls = blocks.find((block) => /^(стены|материал стен|материал дома)$/i.test(String(block.title || '').trim()))
-    || blocks.find((block) => String(block.id) === '3' && block.options?.some((option) => materialTypes.some((type) => type.icon === option.icon)));
+  const calculator = normalizeCalculatorMaterials(content.calculator);
+  const walls = (calculator?.blocks || []).find(isWallBlock);
   if (!walls) return { blockId: null, materials: [] };
 
   const options = walls.options || [];
-  const knownIcons = new Set(materialTypes.map((type) => type.icon));
-  const materials = materialTypes.flatMap((type) => {
-    const variants = options.filter((option) => option.icon === type.icon);
+  const materials = MATERIAL_TYPES.flatMap((type) => {
+    const variants = options.filter((option) => getOptionMaterial(option) === type.id);
     return variants.length ? [{
       id: type.id,
-      name: type.name,
-      title: `${type.name} дома`,
-      description: variants.map((option) => String(option.title || '').replace(/^Оцилиндрованный брус$/i, 'Оцилиндрованное бревно')).join(' · '),
-      image: type.image,
+      ...materialCards[type.id],
+      description: variants.map((option) => option.title).join(' · '),
       optionIds: variants.map((option) => String(option.id)),
     }] : [];
   });
-  for (const option of options.filter((option) => !knownIcons.has(option.icon))) {
+  for (const option of options.filter((option) => !getOptionMaterial(option))) {
     const house = (content.houses || []).find((house) => normalizeHouseParameters(content.calculator, house.parameters)[walls.id].includes(String(option.id)));
     materials.push({
       id: `custom-${option.id}`,
@@ -40,6 +38,21 @@ function getProjectMaterials(content) {
     });
   }
   return { blockId: String(walls.id), materials };
+}
+
+function findProjectMaterial(catalog, id) {
+  if (typeof id !== 'string') return null;
+  const material = catalog.materials.find((entry) => entry.id === id);
+  if (material) return material;
+  // Сохраняем старые ссылки на деревянные дома, не добавляя общую карточку в меню.
+  if (id === 'wood') {
+    const timber = catalog.materials.filter((entry) => ['glued-timber', 'rounded-log'].includes(entry.id));
+    if (timber.length) return {
+      id: 'wood', name: 'Деревянные', title: 'Деревянные дома',
+      optionIds: timber.flatMap((entry) => entry.optionIds),
+    };
+  }
+  return null;
 }
 
 function filterProjectsByMaterial(content, catalog, material) {
@@ -57,4 +70,4 @@ function projectCatalogUrl({ material, sort = 'default' } = {}) {
   return '/projects' + (query.size ? `?${query}` : '');
 }
 
-module.exports = { getProjectMaterials, filterProjectsByMaterial, projectCatalogUrl };
+module.exports = { getProjectMaterials, findProjectMaterial, filterProjectsByMaterial, projectCatalogUrl };

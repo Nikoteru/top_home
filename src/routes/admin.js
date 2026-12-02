@@ -9,6 +9,7 @@ const rateLimit = require('express-rate-limit');
 const asyncRoute = require('../middleware/asyncRoute');
 const { getContent, saveContent } = require('../data/store');
 const { DEFAULT_HOME_HEADINGS, getHomeHeadings } = require('../data/homeHeadings');
+const { MATERIAL_TYPES, getOptionMaterial, isWallBlock } = require('../data/projectMaterialTypes');
 const branding = require('../data/branding');
 const { getHomePage } = require('../utils/homePage');
 const { getOfficeContacts, normalizeOfficeContacts, OfficeContactsValidationError } = require('../utils/officeContacts');
@@ -410,6 +411,7 @@ async function renderContentPage(req, res, page, { error = null, status = 200 } 
     estimateUnits: page === 'calculatorDirectory' && res.locals.isSuperadmin ? await getEstimateUnits() : [],
     estimateRuns: page === 'houses' ? (await getEstimateRuns()).map(({ id, title }) => ({ id, title })) : [],
     homepage: page === 'home' ? getHomePage(content) : null,
+    ...(page === 'calculatorDirectory' ? { materialTypes: MATERIAL_TYPES, getOptionMaterial, isWallBlock } : {}),
     ...(page === 'contacts' ? { officeContacts: getOfficeContacts(content) } : {}),
     saved: !error && req.query.saved === '1',
     error,
@@ -1155,6 +1157,16 @@ router.post('/calculator/blocks/:id', requireAuth, withUpload(upload.any(), asyn
     return renderPageError(req, res, 'calculatorDirectory', 'Название блока не может быть пустым');
   }
 
+  const rows = Array.isArray(req.body.options) ? req.body.options : Object.values(req.body.options || {});
+  const fresh = req.body.newOption || {};
+  const materialValues = new Set(['', 'custom', ...MATERIAL_TYPES.map(({ id }) => id)]);
+  const materialInvalid = [...rows, fresh].some((row) => row && Object.hasOwn(row, 'material') &&
+    (typeof row.material !== 'string' || !materialValues.has(row.material)));
+  if (materialInvalid) {
+    uploadedFiles.forEach((file) => deleteUploadedImage(file.path));
+    return renderPageError(req, res, 'calculatorDirectory', 'Выберите тип материала из списка, автоматическое определение или «Другой».');
+  }
+
   const fileFor = (field) => {
     const f = uploadedFiles.find((u) => u.field === field);
     if (f) f.used = true;
@@ -1175,7 +1187,16 @@ router.post('/calculator/blocks/:id', requireAuth, withUpload(upload.any(), asyn
     }
   }
 
-  const rows = Array.isArray(req.body.options) ? req.body.options : Object.values(req.body.options || {});
+  function applyMaterial(option, row, previousMaterial) {
+    if (Object.hasOwn(row, 'material')) {
+      if (row.material) option.material = row.material;
+      else delete option.material;
+    } else if (option.material === undefined && previousMaterial) {
+      // Форма, открытая до появления селектора, не теряет тип при смене названия.
+      option.material = previousMaterial;
+    }
+  }
+
   const kept = [];
   rows.forEach((row, i) => {
     if (!row) return;
@@ -1185,11 +1206,13 @@ router.post('/calculator/blocks/:id', requireAuth, withUpload(upload.any(), asyn
       previousImages.push(option.image);
       return;
     }
+    const previousMaterial = isWallBlock(block) ? getOptionMaterial(option) : null;
     option.title = (row.title || '').trim() || option.title;
     option.hint = (row.hint || '').trim();
     delete option.price;
     delete option.unit;
     applyIcon(option, row.icon, fileFor(`icon_${i}`));
+    applyMaterial(option, row, previousMaterial);
     kept.push(option);
   });
   // Варианты, которых почему-то не было в форме, не теряем.
@@ -1198,7 +1221,6 @@ router.post('/calculator/blocks/:id', requireAuth, withUpload(upload.any(), asyn
     if (!inForm) kept.push(o);
   });
 
-  const fresh = req.body.newOption || {};
   const freshTitle = (fresh.title || '').trim();
   if (freshTitle) {
     const option = {
@@ -1208,6 +1230,7 @@ router.post('/calculator/blocks/:id', requireAuth, withUpload(upload.any(), asyn
       icon: ICONS[fresh.icon] ? fresh.icon : DEFAULT_ICON,
       image: '',
     };
+    applyMaterial(option, fresh, isWallBlock(block) ? getOptionMaterial(option) : null);
     applyIcon(option, null, fileFor('icon_new'));
     kept.push(option);
   }

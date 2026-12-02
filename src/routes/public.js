@@ -10,7 +10,7 @@ const { ICONS } = require('../data/calcIcons');
 const { getHouseSpecs, getHouseParameterFields } = require('../utils/houseParameters');
 const { getHouseInclusions } = require('../utils/houseInclusions');
 const { stageGallery, projectMedia, portfolioMedia } = require('../utils/publicMedia');
-const { getProjectMaterials, filterProjectsByMaterial, projectCatalogUrl } = require('../utils/projectMaterials');
+const { getProjectMaterials, findProjectMaterial, filterProjectsByMaterial, projectCatalogUrl } = require('../utils/projectMaterials');
 const { getServiceLinks } = require('../utils/serviceNavigation');
 const { SERVICE_PAGES } = require('../data/services');
 const { OFFICE_PATH, getOfficeContacts } = require('../utils/officeContacts');
@@ -106,7 +106,7 @@ router.get('/projects', asyncRoute(async (req, res) => {
   const sort = Object.prototype.hasOwnProperty.call(PROJECT_SORTS, req.query.sort) ? req.query.sort : 'default';
   const { field, dir } = PROJECT_SORTS[sort];
   const catalog = getProjectMaterials(content);
-  const selectedMaterial = catalog.materials.find((material) => material.id === req.query.material) || null;
+  const selectedMaterial = findProjectMaterial(catalog, req.query.material);
 
   const houses = filterProjectsByMaterial(content, catalog, selectedMaterial);
   if (field) {

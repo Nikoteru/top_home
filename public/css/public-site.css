@@ -100,7 +100,7 @@ body { font-family: Manrope, 'Segoe UI', sans-serif; line-height: 1.55; }
 .projects-menu a.projects-menu__all { display: inline-flex; align-items: center; justify-content: center; gap: 16px; min-height: 48px; padding: 12px 22px; border: 1px solid var(--accent); border-radius: 12px; color: #fff; background: var(--accent); box-shadow: 0 5px 14px rgba(37, 73, 54, .16); font-size: 15px; font-weight: 750; white-space: nowrap; transition: background .15s ease, box-shadow .15s ease; }
 .projects-menu a.projects-menu__all:is(:hover, :focus-visible) { color: #fff; background: var(--accent-dark); border-color: var(--accent-dark); box-shadow: 0 7px 18px rgba(37, 73, 54, .22); }
 .projects-menu__all span { font-size: 21px; }
-.projects-menu__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+.projects-menu__grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; }
 .projects-menu .projects-menu__card { display: block; min-width: 0; padding: 0; border: 0; color: var(--text); text-align: left; }
 .projects-menu__image { display: block; aspect-ratio: 8 / 5; overflow: hidden; border-radius: 10px; background: var(--bg-soft); }
 .projects-menu__image img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease; }
@@ -116,7 +116,7 @@ body { font-family: Manrope, 'Segoe UI', sans-serif; line-height: 1.55; }
 .projects-materials__options .sort-chip { max-width: 100%; overflow-wrap: anywhere; background: #fff; }
 .projects-materials__options .sort-chip.is-active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-@media (min-width: 861px) and (max-width: 1100px) {
+@media (min-width: 861px) and (max-width: 1279px) {
   .projects-menu__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {

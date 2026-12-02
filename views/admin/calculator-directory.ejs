@@ -41,7 +41,7 @@
 
     <h3 class="calc-admin-subtitle">Блоки калькулятора</h3>
 
-    <% calc.blocks.forEach(function(block, bi) { var options = block.options || []; %>
+    <% calc.blocks.forEach(function(block, bi) { var options = block.options || []; var materialBlock = isWallBlock(block); %>
       <section class="admin-card calc-admin-block" id="calc-block-<%= block.id %>">
         <div class="calc-admin-block__head">
           <span class="admin-stage__num"><%= bi + 1 %></span>
@@ -103,6 +103,15 @@
                 <div class="calc-admin-texts">
                   <input type="text" name="options[<%= oi %>][title]" value="<%= option.title %>" placeholder="Название" required>
                   <input type="text" name="options[<%= oi %>][hint]" value="<%= option.hint || '' %>" placeholder="Описание (необязательно)">
+                  <% if (materialBlock) { var selectedMaterial = option.material === 'custom' ? 'custom' : getOptionMaterial(option) || ''; %>
+                    <label class="calc-admin-upload">Тип материала
+                      <select name="options[<%= oi %>][material]">
+                        <option value="" <%= !selectedMaterial ? 'selected' : '' %>>Автоматически по названию</option>
+                        <% materialTypes.forEach(function(material) { %><option value="<%= material.id %>" <%= selectedMaterial === material.id ? 'selected' : '' %>><%= material.label %></option><% }); %>
+                        <option value="custom" <%= selectedMaterial === 'custom' ? 'selected' : '' %>>Другой материал</option>
+                      </select>
+                    </label>
+                  <% } %>
                 </div>
                 <label class="calc-admin-remove" title="Удалить вариант при сохранении">
                   <input type="checkbox" name="options[<%= oi %>][remove]" value="1"> удалить
@@ -129,6 +138,15 @@
               <div class="calc-admin-texts">
                 <input type="text" name="newOption[title]" placeholder="+ Новый вариант: название">
                 <input type="text" name="newOption[hint]" placeholder="Описание (необязательно)">
+                <% if (materialBlock) { %>
+                  <label class="calc-admin-upload">Тип материала нового варианта
+                    <select name="newOption[material]">
+                      <option value="">Автоматически по названию</option>
+                      <% materialTypes.forEach(function(material) { %><option value="<%= material.id %>"><%= material.label %></option><% }); %>
+                      <option value="custom">Другой материал</option>
+                    </select>
+                  </label>
+                <% } %>
               </div>
               <span></span>
             </div>

@@ -634,6 +634,7 @@
           {
             "id": 8,
             "title": "Газобетон",
+            "material": "aerated-concrete",
             "hint": "Тёплый и доступный",
             "icon": "block",
             "image": ""
@@ -641,6 +642,7 @@
           {
             "id": 9,
             "title": "Керамический блок",
+            "material": "ceramic",
             "hint": "Дышащий, долговечный",
             "icon": "ceramic",
             "image": ""
@@ -648,6 +650,7 @@
           {
             "id": 10,
             "title": "Кирпич",
+            "material": "brick",
             "hint": "Классика на века",
             "icon": "brick",
             "image": ""
@@ -655,20 +658,23 @@
           {
             "id": 11,
             "title": "Клеёный брус",
+            "material": "glued-timber",
             "hint": "Натуральное дерево",
             "icon": "timber",
             "image": ""
           },
           {
             "id": 31,
-            "title": "Оцилиндрованный брус",
+            "title": "Оцилиндрованное бревно",
+            "material": "rounded-log",
             "hint": "Деревянные стены из брёвен одинакового диаметра",
-            "icon": "timber",
+            "icon": "rounded-log",
             "image": ""
           },
           {
             "id": 12,
             "title": "Каркас",
+            "material": "frame",
             "hint": "Быстрое строительство",
             "icon": "frame",
             "image": ""

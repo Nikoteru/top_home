@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const database = require('./database');
+const { normalizeCalculatorMaterials } = require('./projectMaterialTypes');
 
 const FILE_PATH = path.join(__dirname, 'content.json');
 const revisions = new WeakMap();
@@ -11,6 +12,7 @@ async function readFromDatabase() {
     FROM site_content WHERE singleton
   `);
   const content = { ...row.data, houses: row.houses };
+  if (content.calculator) content.calculator = normalizeCalculatorMaterials(content.calculator);
   revisions.set(content, row.revision);
   return content;
 }
@@ -44,7 +46,9 @@ async function writeToDatabase(content) {
 function getContent() {
   if (database.enabled) return readFromDatabase();
   const raw = fs.readFileSync(FILE_PATH, 'utf8');
-  return JSON.parse(raw);
+  const content = JSON.parse(raw);
+  if (content.calculator) content.calculator = normalizeCalculatorMaterials(content.calculator);
+  return content;
 }
 
 function saveContent(content) {

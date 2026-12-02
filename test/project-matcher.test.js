@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const path = require('node:path');
 const { normalizeProjectFilters, projectArea, matchProjects, describeProjectFilters } = require('../src/utils/projectMatcher');
+const { normalizeCalculatorMaterials } = require('../src/data/projectMaterialTypes');
 const content = require('../src/data/content.json');
 const calc = content.calculator;
 const ids = (filters, houses = content.houses) => matchProjects(houses, calc, filters).map((house) => house.id);
@@ -53,6 +54,12 @@ test('lead descriptions contain range and selected parameters, without default c
 
 test('server page, dynamic results, leads and admin settings use the new price-free picker', async (t) => {
   let state = structuredClone(content);
+  state.calculator = normalizeCalculatorMaterials(state.calculator);
+  const roundedHouse = structuredClone(state.houses[0]);
+  Object.assign(roundedHouse, { id: 99, title: 'Дом из оцилиндрованного бревна', area: '120 м²', showOnHome: false });
+  roundedHouse.parameters[3] = ['31'];
+  roundedHouse.parameters[7] = [];
+  state.houses.push(roundedHouse);
   const savedLeads = [];
   const store = require('../src/data/store');
   const leads = require('../src/data/leadsStore');
@@ -93,9 +100,16 @@ test('server page, dynamic results, leads and admin settings use the new price-f
   assert.match(searchHtml, /data-match-count="1"/);
   assert.match(searchHtml, /data-project-id="1"/);
   const sorted = await fetch(base + '/calculator/matches?areaMin=98&areaMax=146&sort=area-desc');
-  assert.deepEqual([...(await sorted.text()).matchAll(/data-project-id="(\d+)"/g)].map(([, id]) => id), ['1', '3', '2']);
+  assert.deepEqual([...(await sorted.text()).matchAll(/data-project-id="(\d+)"/g)].map(([, id]) => id), ['1', '3', '99', '2']);
   const empty = await fetch(base + '/calculator/matches?block-1=3');
   assert.match(await empty.text(), /Подходящих проектов пока нет/);
+  const glued = await fetch(base + '/calculator/matches?block-3=11');
+  assert.deepEqual([...(await glued.text()).matchAll(/data-project-id="(\d+)"/g)].map(([, id]) => id), ['1', '4']);
+  const rounded = await fetch(base + '/calculator/matches?block-3=31');
+  assert.deepEqual([...(await rounded.text()).matchAll(/data-project-id="(\d+)"/g)].map(([, id]) => id), ['99']);
+  const roundedPicker = await (await fetch(base + '/calculator?block-3=31')).text();
+  assert.match(roundedPicker, /name="block-3" value="31"[^>]*checked/);
+  assert.match(roundedPicker, /Оцилиндрованное бревно/);
 
   await fetch(base + '/request', {
     method: 'POST', redirect: 'manual',
@@ -127,16 +141,22 @@ test('server page, dynamic results, leads and admin settings use the new price-f
   const directoryUrl = '/admin/calculator/directory';
   const directory = await fetch(base + directoryUrl);
   assert.equal(directory.status, 200);
-  assert.match(await directory.text(), /Оцилиндрованный брус/);
+  const directoryHtml = await directory.text();
+  assert.match(directoryHtml, /Оцилиндрованное бревно/);
+  assert.match(directoryHtml, /name="options\[\d+\]\[material\]"/);
 
-  const material = state.calculator.blocks.find((block) => block.id === 3)
-    .options.find((option) => option.title === 'Оцилиндрованный брус');
+  const wallBlock = state.calculator.blocks.find((block) => block.id === 3);
+  const originalSelections = state.houses.map(({ id, parameters }) => ({ id, parameters: structuredClone(parameters) }));
   const edits = new FormData();
   edits.set('title', 'Материал стен дома');
-  edits.set('options[0][id]', String(material.id));
-  edits.set('options[0][title]', 'Брус для сруба');
-  edits.set('options[0][hint]', 'Брёвна одинакового диаметра');
-  edits.set('options[0][icon]', 'frame');
+  wallBlock.options.forEach((option, index) => {
+    const rounded = option.id === 31;
+    edits.set(`options[${index}][id]`, String(option.id));
+    edits.set(`options[${index}][title]`, rounded ? 'Брус для сруба' : option.title);
+    edits.set(`options[${index}][hint]`, rounded ? 'Брёвна одинакового диаметра' : option.hint || '');
+    edits.set(`options[${index}][icon]`, rounded ? 'frame' : option.icon);
+    edits.set(`options[${index}][material]`, option.material);
+  });
   const savedBlock = await fetch(base + '/admin/calculator/blocks/3', {
     method: 'POST', redirect: 'manual', body: edits,
   });
@@ -147,5 +167,36 @@ test('server page, dynamic results, leads and admin settings use the new price-f
   assert.match(updated, /Материал стен дома/);
   assert.match(updated, /Брус для сруба/);
   assert.match(updated, /Брёвна одинакового диаметра/);
-  assert.equal(state.calculator.blocks.find((block) => block.id === 3).options[0].icon, 'frame');
+  const savedWalls = state.calculator.blocks.find((block) => block.id === 3);
+  assert.equal(savedWalls.options.find(({ id }) => id === 31).icon, 'frame');
+  assert.equal(savedWalls.options.find(({ id }) => id === 31).material, 'rounded-log');
+  assert.equal(savedWalls.options.find(({ id }) => id === 11).material, 'glued-timber');
+  assert.deepEqual(state.houses.map(({ id, parameters }) => ({ id, parameters })), originalSelections);
+
+  const legacyEdits = new FormData();
+  legacyEdits.set('title', savedWalls.title);
+  savedWalls.options.forEach((option, index) => {
+    legacyEdits.set(`options[${index}][id]`, String(option.id));
+    legacyEdits.set(`options[${index}][title]`, option.id === 31 ? 'Стеновой комплект Севера' : option.title);
+    legacyEdits.set(`options[${index}][hint]`, option.hint || '');
+    legacyEdits.set(`options[${index}][icon]`, option.id === 31 ? 'brick' : option.icon);
+  });
+  const legacySaved = await fetch(base + '/admin/calculator/blocks/3', { method: 'POST', redirect: 'manual', body: legacyEdits });
+  assert.equal(legacySaved.status, 302);
+  const legacyWall = state.calculator.blocks.find((block) => block.id === 3);
+  assert.equal(legacyWall.options.find(({ id }) => id === 31).material, 'rounded-log', 'previously opened forms preserve semantic categories');
+  assert.equal(legacyWall.options.find(({ id }) => id === 31).icon, 'brick');
+  assert.deepEqual(state.houses.map(({ id, parameters }) => ({ id, parameters })), originalSelections);
+  const renamedLogMatches = await fetch(base + '/calculator/matches?block-3=31');
+  assert.deepEqual([...(await renamedLogMatches.text()).matchAll(/data-project-id="(\d+)"/g)].map(([, id]) => id), ['99']);
+
+  const beforeInvalidMaterial = structuredClone(state);
+  const invalidMaterial = new FormData();
+  invalidMaterial.set('title', legacyWall.title);
+  invalidMaterial.set('options[0][id]', '31');
+  invalidMaterial.set('options[0][title]', 'Это изменение не должно сохраниться');
+  invalidMaterial.set('options[0][material]', 'unknown-material');
+  const rejectedMaterial = await fetch(base + '/admin/calculator/blocks/3', { method: 'POST', redirect: 'manual', body: invalidMaterial });
+  assert.equal(rejectedMaterial.status, 400);
+  assert.deepEqual(state, beforeInvalidMaterial, 'invalid categories must not partially update options or project references');
 });

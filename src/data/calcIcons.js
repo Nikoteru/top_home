@@ -14,6 +14,7 @@ const ICONS = {
   block: { label: 'Газобетон', body: '<rect x="6" y="12" width="36" height="24" rx="1"/><path d="M6 24h36M22 12v12M28 24v12"/><circle cx="13" cy="18" r="1"/><circle cx="33" cy="17" r="1"/><circle cx="15" cy="30" r="1"/><circle cx="36" cy="30" r="1"/>' },
   ceramic: { label: 'Керамический блок', body: '<rect x="8" y="10" width="32" height="28" rx="1"/><path d="M14 10v28M20 10v28M26 10v28M32 10v28" opacity=".6"/><path d="M8 24h32"/>' },
   timber: { label: 'Брус / бревно', body: '<rect x="6" y="10" width="36" height="8" rx="4"/><rect x="6" y="20" width="36" height="8" rx="4"/><rect x="6" y="30" width="36" height="8" rx="4"/>' },
+  'rounded-log': { label: 'Оцилиндрованное бревно', body: '<path d="M13 10h25a5 5 0 0 1 0 10H13M13 24h25a5 5 0 0 1 0 10H13"/><circle cx="13" cy="15" r="5"/><circle cx="13" cy="15" r="2"/><circle cx="13" cy="29" r="5"/><circle cx="13" cy="29" r="2"/><path d="M8 39h34"/>' },
   frame: { label: 'Каркас', body: '<path d="M8 40V14h32v26"/><path d="M8 14 24 6l16 8"/><path d="M16 14v26M24 14v26M32 14v26M8 27h32"/>' },
   'metal-tile': { label: 'Металлочерепица', body: '<path d="M4 34 24 12l20 22"/><path d="M10 28c3 3 6 3 8 0s6-3 8 0 6 3 8 0 5-2 6 0"/><path d="M15 23c2 2 5 2 7 0s5-2 7 0 4 2 5 0"/>' },
   shingles: { label: 'Мягкая черепица', body: '<path d="M4 34 24 12l20 22"/><path d="M10 28h28M15 23h18"/><path d="M14 28v4M20 28v4M26 28v4M32 28v4M19 23v4M25 23v4"/>' },
