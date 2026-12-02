@@ -1,0 +1,14 @@
+{
+  "asset": "public/images/brand/ladoga-logo.png",
+  "icons": [
+    "public/favicon.ico",
+    "public/favicon-16x16.png",
+    "public/favicon-32x32.png",
+    "public/apple-touch-icon.png"
+  ],
+  "source": "User-provided house-and-leaves logo (Логотип 6.jpg).",
+  "tool": "Built-in image_gen",
+  "use_case": "background-extraction",
+  "prompt": "Use case: background-extraction. Edit target: the user's most recent attached logo, a dark green house outline containing curved wood grain bands and small dark/light green leaves, on a white portrait canvas. This is an existing approved brand mark, NOT a new logo design. Primary request: extract this EXACT supplied house-and-leaves logo onto a genuinely transparent background, removing only the white background and excess outer blank margins. Keep the entire house mark, roof tips and all leaves unchanged. Preserve exact outline shape, relative positions, wood grain curves, leaf shapes, dark forest green and pale green colors, and proportions. No redesign, no new symbols, no text, no shadows, no gradients, no additional elements. Clean high fidelity edges. Fit the full mark centered on a square transparent canvas with a small consistent margin, so the logo fills about 90% of the square and works as a website logo and favicon.",
+  "processing": "Preserved generated transparency; downscaled PNG assets and packaged 16/32/48 PNG images in favicon.ico using sharp."
+}

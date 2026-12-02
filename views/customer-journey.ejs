@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Весь путь клиента — <%= content.hero.title %></title>
+  <%- include('partials/head-meta', { titleText: 'Весь путь клиента' }) %>
   <meta name="description" content="От выбора проекта и планировки до строительства, инженерных систем, отделки и готового дома. Узнайте, с чего начать и как связаны этапы.">
   <%- include('partials/public-styles') %>
   <link rel="stylesheet" href="/css/customer-journey.css">

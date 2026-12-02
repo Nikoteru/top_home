@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= house.title %> — <%= content.hero.title %></title>
+  <%- include('partials/head-meta', { titleText: house.title }) %>
   <meta name="description" content="<%= house.description %>">
   <%- include('partials/public-styles') %>
   <% if (inclusions.sections.length) { %>

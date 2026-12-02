@@ -1,0 +1,13 @@
+<%
+  const headTitle = typeof titleText === 'undefined' ? '' : titleText;
+  const headBrandName = typeof branding === 'undefined' ? 'Ладога' : branding.SITE_NAME;
+  const headPageTitle = typeof branding === 'undefined'
+    ? (headTitle ? headTitle + ' — ' + headBrandName : headBrandName + ' — строительство загородных домов')
+    : branding.pageTitle(headTitle);
+%>
+<title><%= headPageTitle %></title>
+<meta name="application-name" content="<%= headBrandName %>">
+<link rel="icon" href="/favicon.ico?v=ladoga" sizes="any">
+<link rel="icon" href="/favicon-32x32.png?v=ladoga" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon-16x16.png?v=ladoga" type="image/png" sizes="16x16">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=ladoga" sizes="180x180">

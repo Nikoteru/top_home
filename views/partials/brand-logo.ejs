@@ -1,0 +1,8 @@
+<%
+  const brandHref = typeof href === 'string' ? href : '/';
+  const brandVariant = typeof variant === 'string' ? variant : '';
+%>
+<a href="<%= brandHref %>" class="logo<%= brandVariant ? ' logo--' + brandVariant : '' %>" aria-label="Ладога — <%= brandVariant === 'admin' ? 'админка' : 'главная страница' %>">
+  <img class="logo__mark" src="/images/brand/ladoga-logo.png" alt="" width="48" height="48" decoding="async">
+  <span class="logo__name">Ладога</span>
+</a>

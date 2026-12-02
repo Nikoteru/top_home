@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Портфолио — <%= content.hero.title %></title>
+  <%- include('partials/head-meta', { titleText: 'Портфолио' }) %>
   <meta name="description" content="Построенные нами дома: фотографии, стоимость и расположение объектов.">
   <%- include('partials/public-styles') %>
 </head>

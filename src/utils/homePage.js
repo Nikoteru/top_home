@@ -1,4 +1,5 @@
 const { getHomeHeadings } = require('../data/homeHeadings');
+const { normalizeHeroTitle } = require('../data/branding');
 const { availableImage, stageGallery } = require('./publicMedia');
 
 const defaultDesignText = 'Если у вас есть эскиз или несколько удачных примеров, обсудим их с архитектором и разработаем дом с учётом участка, планировки и бюджета.';
@@ -10,7 +11,7 @@ function getHomePage(content) {
   const design = content.homeDesign;
 
   return {
-    hero: { ...hero, image: illustrated ? '/images/site/hero.webp' : hero.image, illustrated },
+    hero: { ...hero, title: normalizeHeroTitle(hero.title), image: illustrated ? '/images/site/hero.webp' : hero.image, illustrated },
     headings: getHomeHeadings(content),
     projects: content.houses.filter((house) => house.showOnHome !== false),
     stages: (content.stages || []).slice(0, 4).map((stage) => ({

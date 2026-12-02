@@ -25,7 +25,7 @@
 <header class="admin-header">
   <div class="container admin-header-inner">
     <div class="admin-header-brand">
-      <a class="logo" href="/admin/houses">Админка</a>
+      <%- include('brand-logo', { href: '/admin/houses', variant: 'admin' }) %>
       <% if (current) { %><span class="admin-header-current"><%= current.label %></span><% } %>
     </div>
 

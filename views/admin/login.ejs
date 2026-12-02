@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Вход в админку</title>
+  <%- include('../partials/head-meta', { titleText: 'Вход в админку' }) %>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body class="admin-body">
   <div class="login-box">
+    <%- include('../partials/brand-logo', { href: '/', variant: 'login' }) %>
     <h1>Вход в админку</h1>
     <p class="login-hint">Управление изображениями сайта</p>
     <% if (error) { %>

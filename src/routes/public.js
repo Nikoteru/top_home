@@ -16,6 +16,7 @@ const { SERVICE_PAGES } = require('../data/services');
 const { OFFICE_PATH, getOfficeContacts } = require('../utils/officeContacts');
 const { getCustomerJourney } = require('../utils/customerJourney');
 const { FULL_SIZE_LAYOUTS } = require('../data/fullSizeLayouts');
+const branding = require('../data/branding');
 
 const individualPlanningPath = '/individual-planning';
 
@@ -46,6 +47,7 @@ function individualPlanningDetails(raw = '') {
 const router = express.Router();
 
 router.use((req, res, next) => {
+  res.locals.branding = branding;
   res.locals.projectMedia = projectMedia;
   res.locals.portfolioMedia = portfolioMedia;
   res.locals.getProjectMaterials = getProjectMaterials;

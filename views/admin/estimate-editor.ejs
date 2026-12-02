@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= estimate.id ? estimate.title : 'Новый шаблон сметы' %> — Админка</title>
+  <%- include('../partials/head-meta', { titleText: (estimate.id ? estimate.title : 'Новый шаблон сметы') + ' — Админка' }) %>
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/estimate-templates.css">
 </head>

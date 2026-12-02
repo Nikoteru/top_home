@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= item.title %> — Портфолио</title>
+  <%- include('partials/head-meta', { titleText: item.title + ' — Портфолио' }) %>
   <meta name="description" content="<%= (item.description || item.title).slice(0, 160) %>">
   <%- include('partials/public-styles') %>
 </head>

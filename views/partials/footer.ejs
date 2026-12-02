@@ -1,7 +1,7 @@
 <footer class="site-footer">
   <div class="container footer-inner">
     <div>
-      <a href="/" class="logo logo--light">Топ<span>5</span>Домов</a>
+      <%- include('brand-logo', { href: '/', variant: 'light' }) %>
       <p class="footer-text">Современные проекты одноэтажных домов «под ключ».</p>
     </div>
     <div class="footer-col">
@@ -23,7 +23,7 @@
     </div>
   </div>
   <div class="container footer-bottom">
-    <span>© <%= new Date().getFullYear() %> Топ5Домов. Все права защищены.</span>
+    <span>© <%= new Date().getFullYear() %> Ладога. Все права защищены.</span>
     <a href="/admin" class="footer-admin-link">Вход для администратора</a>
   </div>
 </footer>

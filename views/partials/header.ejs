@@ -1,6 +1,6 @@
 <header class="site-header">
   <div class="container header-inner">
-    <a href="/" class="logo">Топ<span>5</span>Домов</a>
+    <%- include('brand-logo', { href: '/', variant: '' }) %>
     <%
       const currentPage = typeof activePage === 'undefined' ? '' : activePage;
       const navigationMaterials = getProjectMaterials(content).materials;

@@ -9,6 +9,7 @@ const rateLimit = require('express-rate-limit');
 const asyncRoute = require('../middleware/asyncRoute');
 const { getContent, saveContent } = require('../data/store');
 const { DEFAULT_HOME_HEADINGS, getHomeHeadings } = require('../data/homeHeadings');
+const branding = require('../data/branding');
 const { getHomePage } = require('../utils/homePage');
 const { getOfficeContacts, normalizeOfficeContacts, OfficeContactsValidationError } = require('../utils/officeContacts');
 const { getLeads, updateLeadStatus, updateLeadComment, deleteLead } = require('../data/leadsStore');
@@ -105,6 +106,7 @@ function serializeSpecs(specs) {
 const router = express.Router();
 
 router.use((req, res, next) => {
+  res.locals.branding = branding;
   res.locals.isSuperadmin = req.session?.isAdmin === true && req.session.adminRole === 'superadmin';
   next();
 });

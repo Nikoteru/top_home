@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= selectedMaterial ? selectedMaterial.title + ' — ' : '' %>Все проекты — <%= content.hero.title %></title>
+  <%- include('partials/head-meta', { titleText: (selectedMaterial ? selectedMaterial.title + ' — ' : '') + 'Все проекты' }) %>
   <meta name="description" content="Каталог проектов современных одноэтажных домов: цены, площади, характеристики.">
   <%- include('partials/public-styles') %>
 </head>

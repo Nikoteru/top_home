@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= service.title %> — <%= content.hero.title %></title>
+  <%- include('partials/head-meta', { titleText: service.title }) %>
   <meta name="description" content="Оцените комнаты, проходы и расстановку мебели в масштабе 1:1 до начала строительства. Узнайте, что проверить в планировке, и оставьте заявку на просмотр.">
   <%- include('partials/public-styles') %>
   <link rel="stylesheet" href="/css/full-size-layouts.css">

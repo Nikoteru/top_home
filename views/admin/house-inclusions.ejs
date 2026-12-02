@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Комплектация · <%= house.title %></title>
+  <%- include('../partials/head-meta', { titleText: 'Комплектация · ' + house.title }) %>
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/house-inclusions.css">
 </head>

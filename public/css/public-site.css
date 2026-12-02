@@ -915,7 +915,7 @@ html:has(.calc-filter-dialog[open]) { overflow: hidden; }
 .cta-form .toast--error { background: #fff2ef; color: #9b342d; }
 
 .site-footer { padding-top: clamp(32px, 4.2vw, 64px); }
-.site-footer .logo span { color: #b8d5bd; }
+.site-footer .logo__name { color: #fff; }
 .footer-bottom { padding-inline: var(--page-gutter); }
 .footer-text, .footer-col a, .footer-col span { color: #d0dad1; }
 .footer-bottom, .footer-admin-link { color: #bfcfc2; }
@@ -946,6 +946,8 @@ html:has(.calc-filter-dialog[open]) { overflow: hidden; }
 }
 @media (max-width: 680px) {
   :root { --header-height: 65px; }
+  .site-header .logo { gap: 8px; font-size: 21px; }
+  .site-header .logo__mark { width: 40px; height: 40px; }
   .calc-catalog__search { flex-basis: 100%; }
   .calc-catalog__toolbar select { flex: 1; min-width: 0; }
   .calc-catalog__filter-trigger { flex: none; }
