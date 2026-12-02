@@ -23,7 +23,7 @@ function getProjectMaterials(content) {
       id: type.id,
       name: type.name,
       title: `${type.name} дома`,
-      description: variants.map((option) => option.title).join(' · '),
+      description: variants.map((option) => String(option.title || '').replace(/^Оцилиндрованный брус$/i, 'Оцилиндрованное бревно')).join(' · '),
       image: type.image,
       optionIds: variants.map((option) => String(option.id)),
     }] : [];

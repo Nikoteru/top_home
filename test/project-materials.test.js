@@ -36,7 +36,7 @@ test('material navigation groups both timber variants and uses existing optimize
   assert.deepEqual(catalog.materials.map((material) => material.id), ['wood', 'ceramic', 'aerated-concrete', 'brick', 'frame']);
   const wood = catalog.materials[0];
   assert.deepEqual(wood.optionIds, ['timber-a', 'timber-b']);
-  assert.match(wood.description, /Клеёный брус · Оцилиндрованный брус/);
+  assert.match(wood.description, /Клеёный брус · Оцилиндрованное бревно/);
   assert.deepEqual(filterProjectsByMaterial(content, catalog, wood).map((house) => house.id), [1, 2]);
   assert.equal(filterProjectsByMaterial(content, catalog, null).length, 7);
   for (const material of catalog.materials) assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', material.image)));
