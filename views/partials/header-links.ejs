@@ -1,12 +1,12 @@
-<% if (navigationMaterials.length) { %>
   <details class="projects-menu" data-projects-menu data-navigation-menu>
-    <summary class="projects-menu__trigger<%= currentPage === 'projects' ? ' is-active' : '' %>">Проекты <span class="projects-menu__chevron" aria-hidden="true"></span></summary>
+    <summary class="projects-menu__trigger<%= ['projects', 'calculator'].includes(currentPage) ? ' is-active' : '' %>">Проекты <span class="projects-menu__chevron" aria-hidden="true"></span></summary>
     <div class="projects-menu__panel">
       <div class="container projects-menu__inner">
         <div class="projects-menu__heading">
-          <div><strong>Проекты домов</strong><p>Выберите материал будущего дома</p></div>
-          <a href="/projects" class="projects-menu__all">Все проекты <span aria-hidden="true">↗</span></a>
+          <div><strong>Проекты домов</strong><p><%= navigationMaterials.length ? 'Выберите материал будущего дома' : 'Подберите дом по своим пожеланиям' %></p></div>
+          <a href="/calculator" class="projects-menu__all"<% if (currentPage === 'calculator') { %> aria-current="page"<% } %>>Подбор проекта <span aria-hidden="true">↗</span></a>
         </div>
+        <% if (navigationMaterials.length) { %>
         <div class="projects-menu__grid">
           <% navigationMaterials.forEach(function(material) { %>
             <a href="<%= projectCatalogUrl({ material: material.id }) %>" class="projects-menu__card" <%= currentPage === 'projects' && currentMaterial?.id === material.id ? 'aria-current=page' : '' %>>
@@ -16,12 +16,10 @@
             </a>
           <% }); %>
         </div>
+        <% } %>
       </div>
     </div>
   </details>
-<% } else { %>
-  <a href="/projects" class="main-nav__all<%= currentPage === 'projects' ? ' is-active' : '' %>">Все проекты</a>
-<% } %>
 <%- include('header-services-menu', {
   entries: getServiceLinks(),
   currentPage,
@@ -35,7 +33,6 @@
   ],
   currentPage,
 }) %>
-<a href="/calculator" class="main-nav__all<%= currentPage === 'calculator' ? ' is-active' : '' %>" <% if (currentPage === 'calculator') { %>aria-current="page"<% } %>>Подбор проекта</a>
 <%- include('header-list-menu', {
   menuKind: 'contacts', title: 'Контакты',
   entries: [{ id: 'contacts', href: '/contacts/central-office', title: 'Центральный офис', icon: 'office' }],

@@ -106,6 +106,7 @@ test('catalog renders the selected material, filters before sorting, and handles
 
   content.calculator.blocks = [];
   const plain = await render('/projects');
-  assert.doesNotMatch(plain, /data-projects-menu|Фильтр проектов по материалу/);
+  assert.doesNotMatch(plain, /projects-menu__grid|Фильтр проектов по материалу/);
+  assert.equal([...plain.matchAll(/href="\/calculator" class="projects-menu__all"/g)].length, 2, 'project selection remains in both menus without materials');
   assert.equal(projectIds(plain).length, 6);
 });
