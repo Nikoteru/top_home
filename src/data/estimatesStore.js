@@ -92,9 +92,20 @@ function createFileEstimatesStore(directory) {
     writeCollection(archiveFile, [...archive, estimate]);
   }
 
+  function deleteEstimate(id, revision) {
+    const estimates = readCollection(estimatesFile);
+    const index = estimates.findIndex((estimate) => estimate.id === id);
+    if (index === -1) return { status: 404 };
+    if (!Number.isSafeInteger(revision) || revision < 1 || estimates[index].revision !== revision) return { status: 409 };
+    estimates.splice(index, 1);
+    writeCollection(estimatesFile, estimates);
+    return { id };
+  }
+
   return {
     getEstimates: () => readCollection(estimatesFile),
     saveEstimate: (id, revision, values) => saveDocument(estimatesFile, id, revision, values, archiveLegacyEstimate),
+    deleteEstimate,
     getEstimateRuns: () => readCollection(runsFile),
     saveEstimateRun: (id, revision, values) => saveDocument(runsFile, id, revision, values),
     getMaterials, saveMaterial, getEstimateUnits, saveEstimateUnit,

@@ -1,10 +1,17 @@
 .estimate-template-help { margin: 0; color: var(--text-muted); font-size: 14px; }
 .estimate-template .estimate-table { min-width: 960px; }
 .estimate-template-divider td { padding: 0; }
+.estimate-template-list-item > h3 { flex: 1 1 240px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.estimate-template-actions { max-width: 100%; align-items: flex-start; }
+.estimate-template-actions > :is(a, details, form) { max-width: 100%; }
+.estimate-template-actions .btn { overflow-wrap: anywhere; }
+.estimate-template-delete { margin: 0; max-width: 100%; }
 
 .estimate-template .is-base-cell { background: #e9f0fb; font-weight: 700; }
 .estimate-template input[data-cell-formula] { font-family: ui-monospace, Consolas, monospace; }
 .estimate-template input[data-cell-formula][hidden] { display: none; }
+.estimate-template select[data-item-field="catalogId"] { text-overflow: ellipsis; }
+.estimate-template input[data-item-field="unit"][readonly] { background: #f5f7fb; color: #455a79; cursor: default; }
 .estimate-template .estimate-base-toggle {
   flex-direction: row;
   align-items: center;

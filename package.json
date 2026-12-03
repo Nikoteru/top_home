@@ -8,6 +8,7 @@
     "dev": "node --watch server.js",
     "db:migrate": "node scripts/migrate-db.js",
     "db:migrate-materials": "node scripts/migrate-project-materials.js",
+    "catalog:import": "node scripts/import-estimate-catalog.js",
     "test": "node --test"
   },
   "dependencies": {

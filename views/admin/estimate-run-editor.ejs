@@ -29,12 +29,14 @@
     <% } %>
     <form class="admin-upload-form estimate-editor" data-estimate-run-form method="post"
           action="/admin/estimate-runs<%= run.id ? '/' + encodeURIComponent(run.id) : '' %>">
-      <div class="estimate-sheet">
+      <div class="estimate-sheet estimate-run-sheet">
         <label class="estimate-sheet-title">Название расчёта
           <input type="text" name="title" data-run-title value="<%= run.title %>" required>
         </label>
         <p class="estimate-run-hint">
-          Шаблон «<%= template.title %>». Введите числа в выделенных базовых ячейках.
+          Шаблон «<%= template.title %>». Добавляйте позиции из справочника и вводите числа в выделенных ячейках.
+          Цены из справочника можно изменить.
+          Двойной щелчок по числовой ячейке открывает значение или формулу; для вычисляемой ячейки также доступны Enter и F2.
           Если сумма оставлена пустой и формула для неё не задана, она рассчитывается по цене и количеству.
         </p>
         <div class="estimate-table-scroll" tabindex="0" role="region" aria-label="Таблица сметы">
@@ -45,7 +47,7 @@
               <col>
               <col class="estimate-col-unit">
               <col class="estimate-col-number" span="3">
-              <col class="estimate-col-actions">
+              <col class="estimate-run-col-actions">
             </colgroup>
             <thead>
               <tr class="estimate-column-letters" aria-hidden="true">
@@ -62,12 +64,12 @@
                 <th scope="col">Цена за ед., ₽</th>
                 <th scope="col">Количество</th>
                 <th scope="col">Сумма, ₽</th>
-                <th scope="col">Ручной ввод</th>
+                <th scope="col"><span class="estimate-run-visually-hidden">Действия</span></th>
               </tr>
             </thead>
             <% let sheetRow = 1; %>
             <% for (const [stageIndex, stage] of template.stages.entries()) { %>
-              <tbody>
+              <tbody data-run-stage="<%= stageIndex %>">
                 <tr class="estimate-stage-heading">
                   <td class="estimate-row-index" aria-hidden="true"><%= ++sheetRow %></td>
                   <th scope="row" colspan="7">Этап · <%= stage.title %></th>
@@ -80,35 +82,38 @@
                   <% for (const [position, item] of group.items.entries()) {
                     const row = ++sheetRow;
                     const entries = run.entries?.[row] || {};
-                    const baseCount = numericColumns.filter((column) => isBaseCell(item, column.key)).length;
                   %>
-                    <tr class="estimate-item">
+                    <tr class="estimate-item" data-run-item data-run-row="<%= row %>" data-type="<%= group.type %>">
                       <td class="estimate-row-index" aria-hidden="true"><%= row %></td>
                       <td class="estimate-position-index"><%= position + 1 %></td>
-                      <th scope="row"><%= item.title %></th>
-                      <td><%= item.unit %></td>
+                      <th scope="row" class="estimate-cell-input">
+                        <select data-run-catalog required aria-label="Наименование из справочника">
+                          <option value="<%= item.catalogId || '__saved_run_position__' %>" selected><%= item.title %></option>
+                        </select>
+                      </th>
+                      <td class="estimate-cell-input"><input type="text" data-run-unit value="<%= item.unit %>" readonly aria-label="Единица измерения"></td>
                       <% for (const column of numericColumns) {
                         const address = column.letter + row;
                         const label = column.title + ', ' + item.title + ' (' + address + ')';
                       %>
                         <% if (isBaseCell(item, column.key)) { %>
-                          <td class="estimate-cell-input estimate-run-base">
+                          <td class="estimate-cell-input estimate-run-base" data-run-cell="<%= column.key %>" data-run-row="<%= row %>" data-run-address="<%= address %>">
                             <input type="text" inputmode="decimal" autocomplete="off" data-run-entry="<%= column.key %>"
                                    data-run-row="<%= row %>" data-run-address="<%= address %>"
                                    value="<%= entries[column.key] ?? '' %>" placeholder="—"
-                                   pattern="[0-9]{1,9}([.,][0-9]{1,<%= column.precision %>})?" aria-label="<%= label %>">
+                                   aria-label="<%= label %>">
                           </td>
                         <% } else { %>
                           <td class="estimate-run-value" data-run-result="<%= column.key %>" data-run-row="<%= row %>"
-                              data-run-address="<%= address %>">—</td>
+                              data-run-cell="<%= column.key %>" data-run-address="<%= address %>" tabindex="0" aria-label="<%= label %>">—</td>
                         <% } %>
                       <% } %>
-                      <td class="estimate-run-mode"><%= baseCount %> из <%= numericColumns.length %></td>
+                      <td class="estimate-run-row-actions"><button type="button" class="btn btn-ghost" data-run-delete-item aria-label="Удалить позицию: <%= item.title %>" title="Удалить позицию">×</button></td>
                     </tr>
                   <% } %>
                   <tr class="estimate-group-total">
                     <td class="estimate-row-index" aria-hidden="true"><%= ++sheetRow %></td>
-                    <th scope="row" colspan="5">Итого по подблоку</th>
+                    <th scope="row" colspan="5"><div class="estimate-run-group-actions"><button type="button" class="btn btn-outline" data-run-add-item data-stage-index="<%= stageIndex %>" data-group-index="<%= groupIndex %>">Добавить позицию</button><span>Итого по подблоку</span></div></th>
                     <td data-group-total data-run-group-total="<%= stageIndex %>:<%= groupIndex %>">0,00 ₽</td>
                     <td></td>
                   </tr>
@@ -144,8 +149,8 @@
       <div class="admin-form-actions">
         <button class="btn btn-accent btn-small" type="submit">Сохранить смету</button>
       </div>
-      <div class="alert alert-error" role="alert" data-run-save-error hidden></div>
-      <textarea data-estimate-run-data hidden><%= JSON.stringify({ template, runId: run.id, revision: run.revision }) %></textarea>
+      <div class="alert alert-error" role="alert" tabindex="-1" data-run-save-error hidden></div>
+      <textarea data-estimate-run-data hidden><%= JSON.stringify({ template, runId: run.id, revision: run.revision, entries: run.entries || {}, catalog: { entries: catalogEntries, units: estimateUnits } }) %></textarea>
     </form>
   </main>
   <script src="/js/estimate-totals.js"></script>

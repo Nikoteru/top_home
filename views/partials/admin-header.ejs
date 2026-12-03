@@ -1,6 +1,8 @@
 <%
   const estimates = [{ id: 'estimateRuns', path: '/admin/estimate-runs', label: 'Расчёт смет' }];
   if (isSuperadmin) estimates.push({ id: 'estimates', path: '/admin/estimates', label: 'Шаблоны смет' });
+  estimates.push({ id: 'estimateCatalog', path: '/admin/estimate-catalog', label: 'Работы и материалы' });
+  estimates.push({ id: 'estimateUnits', path: '/admin/calculator/directory#estimate-units', label: 'Единицы измерения' });
 
   const groups = [
     { id: 'site', label: 'Сайт', links: [

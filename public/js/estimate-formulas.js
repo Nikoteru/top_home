@@ -37,7 +37,8 @@
 
   function normalizeEntry(value, field) {
     if (typeof value !== 'string') return null;
-    const pattern = field === 'quantity' ? /^\d{1,9}(?:[.,]\d{1,3})?$/ : /^\d{1,9}(?:[.,]\d{1,2})?$/;
+    const pattern = field === 'quantity' ? /^\d{1,9}(?:[.,]\d{1,3})?$/
+      : field === 'price' ? /^\d{1,9}(?:[.,]\d{1,18})?$/ : /^\d{1,9}(?:[.,]\d{1,2})?$/;
     const trimmed = value.trim();
     return pattern.test(trimmed) ? trimmed.replace(',', '.') : null;
   }

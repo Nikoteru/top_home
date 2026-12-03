@@ -7,6 +7,7 @@ const test = require('node:test');
 const express = require('express');
 const ExcelJS = require('exceljs');
 const store = require('../src/data/estimatesStore');
+const catalogStore = require('../src/data/estimateCatalogStore');
 const contentStore = require('../src/data/store');
 const { buildEstimateWorkbook } = require('../src/utils/estimateWorkbook');
 const { referenceProfitSections } = require('../src/utils/estimateReferenceProfitFormulas');
@@ -208,10 +209,17 @@ test('superadmin builds templates and admins fill estimates from a fixed templat
   t.after(() => fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }));
   t.mock.method(store, 'getEstimates', isolatedStore.getEstimates);
   t.mock.method(store, 'saveEstimate', isolatedStore.saveEstimate);
+  t.mock.method(store, 'deleteEstimate', isolatedStore.deleteEstimate);
   t.mock.method(store, 'getEstimateRuns', isolatedStore.getEstimateRuns);
   t.mock.method(store, 'saveEstimateRun', isolatedStore.saveEstimateRun);
   t.mock.method(store, 'getEstimateUnits', isolatedStore.getEstimateUnits);
   t.mock.method(store, 'saveEstimateUnit', isolatedStore.saveEstimateUnit);
+  const catalogEntries = [
+    { id: 'catalog-concrete', type: 'material', title: 'Бетон', unitId: '6', price: '12.3456' },
+    { id: 'catalog-install', type: 'work', title: 'Монтаж', unitId: '12', price: '20' },
+    { id: 'catalog-liters', type: 'material', title: 'Бетон (литры)', unitId: '9', price: '30' },
+  ];
+  t.mock.method(catalogStore, 'getCatalogEntries', () => structuredClone(catalogEntries));
   let content = contentStore.getContent();
   content.stages = [
     { id: 2, title: 'Фундамент', photos: [] },
@@ -244,8 +252,7 @@ test('superadmin builds templates and admins fill estimates from a fixed templat
     method: 'POST', redirect: 'manual', headers: requestHeaders, body: JSON.stringify(values),
   });
   const regularAdmin = { ...headers, 'x-test-role': 'admin' };
-  assert.equal((await submit(unitsUrl, unit, regularAdmin)).status, 403);
-  assert.equal((await submit(unitsUrl, unit)).status, 302);
+  assert.equal((await submit(unitsUrl, unit, regularAdmin)).status, 302);
   assert.equal((await submit(unitsUrl, unit)).status, 400);
   const addedUnit = store.getEstimateUnits().find((entry) => entry.value === unit.value);
   const directoryUrl = new URL('/admin/calculator/directory', base);
@@ -254,10 +261,11 @@ test('superadmin builds templates and admins fill estimates from a fixed templat
   assert.match(directoryHtml, /class="estimate-unit-list" tabindex="0"/);
   assert.match(directoryHtml, /Мешок/);
   assert.doesNotMatch(directoryHtml, /Материалы для смет|Скрытый материал/);
-  assert.doesNotMatch(await (await fetch(directoryUrl, { headers: regularAdmin })).text(), /Справочник единиц измерений/);
+  assert.match(await (await fetch(directoryUrl, { headers: regularAdmin })).text(), /Справочник единиц измерений/);
+  assert.equal((await submit(unitsUrl, { label: 'Гость', value: 'гость' }, { 'Content-Type': 'application/json' })).headers.get('location'), '/admin/login');
 
   const entry = {
-    title: 'Бетон', unit: 'м³', baseCells: ['quantity'], formulas: { price: '=12,35' }, price: '99',
+    catalogId: 'catalog-concrete', title: 'Бетон', unit: 'м³', baseCells: ['quantity'], formulas: { price: '=12,35' }, price: '99',
   };
   const draft = {
     title: 'Фундамент <тест>',
@@ -266,7 +274,7 @@ test('superadmin builds templates and admins fill estimates from a fixed templat
         stageId: '2',
         groups: [
           { type: 'work', items: [{
-            title: 'Монтаж', unit: 'ч', baseCells: [],
+            catalogId: 'catalog-install', title: 'Монтаж', unit: 'ч', baseCells: [],
             formulas: { price: '=D4*2', quantity: '=E4+1', amount: '=F4+D7*E7' },
           }] },
           { type: 'material', items: [entry] },
@@ -289,9 +297,9 @@ test('superadmin builds templates and admins fill estimates from a fixed templat
     ['price', 'quantity', 'amount']);
   assert.match(newEditor, /data-cell-formula="amount"/);
   assert.doesNotMatch(newEditor, /data-run-entry|Итого по смете/);
-  assert.match(newEditor, /<select data-item-field="unit"[\s\S]*?<option value="м²"/);
-  assert.match(newEditor, /<option value="м²" data-unit-label="м² — Квадратный метр"/);
-  assert.match(newEditor, /<option value="меш\."/);
+  assert.match(newEditor, /<select data-item-field="catalogId"[^>]*required/);
+  assert.match(newEditor, /data-item-field="unit"[^>]*readonly/);
+  assert.match(newEditor, /data-estimate-catalog-data/);
   assert.doesNotMatch(newEditor, /Скрытый материал/);
   assert.equal((await submit(base, { ...draft, title: '' })).status, 422);
   const [firstStage, secondStage] = draft.stages;
@@ -307,6 +315,15 @@ test('superadmin builds templates and admins fill estimates from a fixed templat
     assert.match((await rejected.json()).error, /подблок «(?:Работы|Материалы)» уже добавлен/);
   }
   assert.deepEqual(store.getEstimates(), []);
+
+  for (const catalogId of [undefined, 'missing', 'catalog-install']) {
+    const invalidCatalog = structuredClone(draft);
+    invalidCatalog.stages[0].groups[1].items[0].catalogId = catalogId;
+    assert.equal((await submit(base, invalidCatalog)).status, 422);
+  }
+  const wrongWorkType = structuredClone(draft);
+  wrongWorkType.stages[0].groups[0].items[0].catalogId = 'catalog-concrete';
+  assert.equal((await submit(base, wrongWorkType)).status, 422);
 
   const invalidCells = structuredClone(draft);
   invalidCells.stages[0].groups[1].items[0].baseCells = ['title'];
@@ -354,13 +371,18 @@ test('superadmin builds templates and admins fill estimates from a fixed templat
   assert.match(runEditor, /Шаблон «Фундамент &lt;тест&gt;»/);
   assert.match(runEditor, /Бетон/);
   const runForm = runEditor.match(/<form[^>]*data-estimate-run-form[^>]*>([\s\S]*?)<\/form>/)[1];
-  const inputs = [...runForm.matchAll(/<input\b[^>]*>/g)].map(([input]) => input);
+  const inputs = [...runForm.matchAll(/<input\b[^>]*>/g)].map(([input]) => input)
+    .filter((input) => /data-run-title|data-run-entry/.test(input));
   assert.equal(inputs.length, 2);
   assert.match(inputs[0], /data-run-title value="" required/);
   assert.match(inputs[1], /data-run-address="E4"/);
-  assert.match(runEditor, /data-run-result="price" data-run-row="4"\s+data-run-address="D4"/);
-  assert.match(runEditor, /data-run-result="amount" data-run-row="4"\s+data-run-address="F4"/);
-  assert.match(runEditor, /data-run-result="amount" data-run-row="7"\s+data-run-address="F7"/);
+  assert.match(runEditor, /data-run-result="price" data-run-row="4"[^>]*data-run-address="D4"/);
+  assert.match(runEditor, /data-run-result="amount" data-run-row="4"[^>]*data-run-address="F4"/);
+  assert.match(runEditor, /data-run-result="amount" data-run-row="7"[^>]*data-run-address="F7"/);
+  assert.match(runForm, /data-run-add-item/);
+  assert.match(runForm, /data-run-delete-item/);
+  assert.match(runForm, /data-run-catalog/);
+  assert.doesNotMatch(runForm, /<th[^>]*>Ручной ввод<\/th>/);
   assert.doesNotMatch(runForm, /data-add-stage|data-add-group|data-add-item|data-base-cell/);
   const runDraft = {
     title: '  Фундамент для клиента  ',
@@ -470,10 +492,10 @@ test('superadmin builds templates and admins fill estimates from a fixed templat
   assert.equal(profit.lastRow.getCell(7).result, 118.56);
   assert.equal(profit.lastRow.getCell(8).result, 29.65);
 
-  assert.equal((await submit(unitsUrl + '/' + addedUnit.id, { ...unit, label: 'Мешок строительный' })).status, 302);
+  assert.equal((await submit(unitsUrl + '/' + addedUnit.id, { ...unit, label: 'Мешок строительный' }, regularAdmin)).status, 302);
   const edit = { ...structuredClone(stored), title: 'Новая версия' };
   edit.stages[0].stageId = '4';
-  edit.stages[0].groups[0].items[0].unit = 'л';
+  edit.stages[0].groups[0].items[0].catalogId = 'catalog-liters';
   edit.stages[0].groups[1].items[0].formulas.amount = '=F4*100';
   assert.equal((await submit(itemUrl, edit)).status, 200);
   assert.equal((await submit(itemUrl, edit)).status, 409);
@@ -601,4 +623,29 @@ test('superadmin builds templates and admins fill estimates from a fixed templat
   const savedCopy = store.getEstimates().find((estimate) => estimate.id === copied.id);
   assert.equal(savedCopy.stages[0].groups[0].items[0].formulas.price, '=20');
   assert.deepEqual(store.getEstimates().find((estimate) => estimate.id === original.id), original);
+
+  const catalogPriceDraft = {
+    title: 'Цена из справочника',
+    stages: [{ stageId: '2', groups: [{ type: 'material', items: [{
+      catalogId: 'catalog-concrete', title: 'Подмена', unit: 'л', unitId: '9',
+      baseCells: ['quantity'], formulas: { price: `=${catalogEntries[0].price}` },
+    }] }] }],
+  };
+  assert.equal((await submit(base, catalogPriceDraft)).status, 201);
+  const pricedTemplate = store.getEstimates().find((entry) => entry.title === catalogPriceDraft.title);
+  assert.deepEqual(pricedTemplate.stages[0].groups[0].items[0], {
+    catalogId: 'catalog-concrete', title: 'Бетон', unitId: '6', unit: 'м³',
+    baseCells: ['quantity'], formulas: { price: '=12.3456' },
+  });
+  assert.equal((await submit(runsUrl, {
+    title: 'Расчёт с ценой справочника', templateId: pricedTemplate.id, templateRevision: pricedTemplate.revision,
+    entries: { 4: { quantity: '2.5' } },
+  }, regularAdmin)).status, 201);
+  const pricedRun = store.getEstimateRuns().find((entry) => entry.title === 'Расчёт с ценой справочника');
+  assert.equal(pricedRun.totalCents, '3086');
+  const pricedWorkbook = new ExcelJS.Workbook();
+  const exportResponse = await fetch(runsUrl + '/' + pricedRun.id + '/export.xlsx', { headers: regularAdmin });
+  assert.equal(exportResponse.status, 200);
+  await pricedWorkbook.xlsx.load(Buffer.from(await exportResponse.arrayBuffer()));
+  assert.equal(pricedWorkbook.getWorksheet('Смета').getCell('D6').value, 12.3456);
 });

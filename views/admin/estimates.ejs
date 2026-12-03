@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <%- include('../partials/head-meta', { titleText: 'Админка — шаблоны смет' }) %>
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/estimate-templates.css">
 </head>
 <body class="admin-body">
   <%- include('../partials/admin-header', { active: 'estimates', newRequestsCount }) %>
@@ -14,9 +15,16 @@
       <h2 class="admin-section-title">Шаблоны смет</h2>
       <div class="estimate-editor-links">
         <a class="btn btn-outline btn-small" href="/admin/estimate-runs">К расчёту смет</a>
-        <a class="btn btn-accent btn-small" href="/admin/estimates/new">Создать шаблон</a>
+        <% if (isSuperadmin) { %><a class="btn btn-accent btn-small" href="/admin/estimates/new">Создать шаблон</a><% } %>
       </div>
     </div>
+
+    <% if (typeof deleted !== 'undefined' && deleted) { %>
+      <div class="alert alert-success" role="status">Шаблон удалён. Сохранённые расчёты остались.</div>
+    <% } %>
+    <% if (typeof deleteError !== 'undefined' && deleteError) { %>
+      <div class="alert alert-error" role="alert"><%= deleteError.message %></div>
+    <% } %>
 
     <% if (!estimates.length) { %>
       <p>Сохранённых шаблонов пока нет.</p>
@@ -25,8 +33,12 @@
       const estimateId = encodeURIComponent(estimate.id);
       const error = copyError?.id === estimate.id ? copyError : null;
     %>
-      <article class="admin-card estimate-list-item">
+      <article class="admin-card estimate-list-item estimate-template-list-item">
         <h3><a href="/admin/estimates/<%= estimateId %>"><%= estimate.title %></a></h3>
+        <div class="estimate-editor-links estimate-template-actions">
+          <a class="btn btn-accent btn-small" href="/admin/estimates/<%= estimateId %>">Редактировать</a>
+          <a class="btn btn-outline btn-small" href="/admin/estimates/<%= estimateId %>#template-name">Переименовать</a>
+        <% if (isSuperadmin) { %>
         <details class="estimate-template-copy"<%= error ? ' open' : '' %>>
           <summary class="btn btn-outline btn-small">Скопировать шаблон</summary>
           <form class="admin-upload-form" method="post" action="/admin/estimates/<%= estimateId %>/copy">
@@ -40,8 +52,16 @@
             <button type="submit" class="btn btn-accent btn-small">Создать копию</button>
           </form>
         </details>
+        <form class="estimate-template-delete" method="post" action="/admin/estimates/<%= estimateId %>/delete"
+              data-confirm-delete="Удалить шаблон «<%= estimate.title %>»? Сохранённые расчёты останутся.">
+          <input type="hidden" name="revision" value="<%= estimate.revision %>">
+          <button type="submit" class="btn btn-danger btn-small">Удалить</button>
+        </form>
+        <% } %>
+        </div>
       </article>
     <% }); %>
   </main>
+  <script src="/js/confirm-delete.js"></script>
 </body>
 </html>

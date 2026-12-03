@@ -114,13 +114,16 @@ function buildEstimateWorkbook(run, { includeAppendices = false } = {}) {
   sheet.pageSetup.printArea = `A1:F${totalRow}`;
   if (includeAppendices) {
     const context = { title: run.title, sourceSheet: sheet, totalRow, stages };
-    const paymentSchedule = run.referencePaymentSchedule;
+    // Reference appendices contain position-specific business rules and original units.
+    // Edited calculation rows use appendices linked to their current sheet instead.
+    const useReferenceAppendices = run.customRows !== true;
+    const paymentSchedule = useReferenceAppendices && run.referencePaymentSchedule;
     const paymentAmounts = paymentSchedule && getReferencePaymentAmounts(sheet, stages);
     if (paymentAmounts) appendReferencePaymentsSheet(workbook, { schedule: paymentSchedule, amounts: paymentAmounts });
     else appendPaymentsSheet(workbook, context);
 
     const paymentSheet = workbook.getWorksheet('Приложение№3');
-    const constructionSchedule = run.referenceConstructionSchedule;
+    const constructionSchedule = useReferenceAppendices && run.referenceConstructionSchedule;
     const stageAmounts = constructionSchedule && paymentAmounts && getReferenceScheduleAmounts(sheet, stages);
     if (stageAmounts) {
       appendReferenceScheduleSheet(workbook, {
@@ -133,7 +136,7 @@ function buildEstimateWorkbook(run, { includeAppendices = false } = {}) {
       appendScheduleSheet(workbook, { ...context, referencePayments: Boolean(paymentAmounts) });
     }
 
-    const profitRows = run.referenceProfit && paymentAmounts && getReferenceProfitRows(sheet, stages, run.referenceProfit);
+    const profitRows = useReferenceAppendices && run.referenceProfit && paymentAmounts && getReferenceProfitRows(sheet, stages, run.referenceProfit);
     if (profitRows) appendReferenceProfitSheet(workbook, { rows: profitRows, paymentSheet });
     else appendProfitSheet(workbook, context);
     workbook.calcProperties.fullCalcOnLoad = true;

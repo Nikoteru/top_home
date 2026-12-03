@@ -36,7 +36,7 @@ test('unfinished inputs stay empty, zero is calculated, explicit base amount win
   const zero = evaluateEstimate(template, { 4: { price: '20', quantity: '0', amount: '1,23' } });
   assert.deepEqual(zero.amountCents, { 4: '123', 5: '123' });
   assert.equal(evaluateEstimate(template, { 4: { price: '20', quantity: '0' } }).amountCents[4], '0');
-  assert.equal(evaluateEstimate(template, { 4: { price: '20,999' } }).errors.D4.code, 'input');
+  assert.equal(evaluateEstimate(template, { 4: { price: '20,1234567890123456789' } }).errors.D4.code, 'input');
 });
 
 test('a row can mix manual cells, formula cells and automatic amounts', () => {

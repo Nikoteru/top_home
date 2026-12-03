@@ -23,6 +23,22 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.estimate-table .estimate-run-mode { font-size: 12px; color: #455a79; }
 .estimate-table .estimate-run-divider td { padding-block: 2px; }
 .estimate-table [data-run-invalid] { color: #922d2d; background: #fceeed; }
+.estimate-run-col-actions { width: 42px; }
+.estimate-run-sheet .estimate-col-unit { width: 9%; }
+.estimate-run-sheet .estimate-col-number { width: 14%; }
+.estimate-run-sheet .estimate-table { min-width: 900px; }
+.estimate-run-sheet select[data-run-catalog] { text-overflow: ellipsis; }
+.estimate-run-sheet input[data-run-unit] { background: #f5f7fb; color: #455a79; cursor: default; }
+.estimate-table .estimate-run-row-actions { padding: 2px; text-align: center; }
+.estimate-run-row-actions button { min-width: 30px; min-height: 30px; font-size: 20px; }
+.estimate-run-group-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.estimate-table [data-run-result] { cursor: text; }
+.estimate-table [data-run-result]:focus-visible { outline: 2px solid var(--sheet-focus); outline-offset: -2px; }
+.estimate-run-editing input { font-family: ui-monospace, Consolas, monospace; font-weight: 400; }
+.estimate-run-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (max-width: 600px) {
+  .estimate-run-sheet .estimate-table-scroll { max-height: 65vh; }
+  .estimate-run-row-actions button { min-height: 36px; }
+}

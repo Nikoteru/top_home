@@ -14,8 +14,16 @@
     <div class="admin-section-header admin-section-header--wide">
       <h2 class="admin-section-title"><%= estimate.id ? 'Редактирование шаблона' : 'Новый шаблон сметы' %></h2>
       <div class="estimate-editor-links">
+        <a href="/admin/estimate-catalog" class="btn btn-outline btn-small" target="_blank" rel="noopener">Работы и материалы</a>
         <a href="/admin/calculator/directory#estimate-units" class="btn btn-outline btn-small" target="_blank" rel="noopener">Справочник единиц измерений</a>
         <a href="/admin/estimates" class="btn btn-outline btn-small">К шаблонам</a>
+        <% if (estimate.id && isSuperadmin) { %>
+          <form class="estimate-template-delete" method="post" action="/admin/estimates/<%= encodeURIComponent(estimate.id) %>/delete"
+                data-confirm-delete="Удалить шаблон «<%= estimate.title %>»? Сохранённые расчёты останутся.">
+            <input type="hidden" name="revision" value="<%= estimate.revision %>">
+            <button type="submit" class="btn btn-danger btn-small">Удалить</button>
+          </form>
+        <% } %>
       </div>
     </div>
     <% if (saved) { %>
@@ -24,13 +32,15 @@
     <form class="admin-upload-form estimate-editor estimate-template" data-estimate-form
           method="POST" action="/admin/estimates<%= estimate.id ? '/' + estimate.id : '' %>">
       <p class="estimate-template-help">
+        Выберите работы и материалы из справочника. Единицы измерения подставятся автоматически.
+        Цены из справочника нужны при расчёте смет.
         Отметьте цену, количество или сумму как базовую ячейку для ручного ввода. Для остальных ячеек задайте формулы со знаком <code>=</code>.
         Используйте адреса ячеек цены (D), количества (E) и суммы (F), например <code>=D4*E4</code>.
       </p>
       <div class="alert alert-error" role="alert" tabindex="-1" data-save-error hidden></div>
       <div class="estimate-sheet">
         <label class="estimate-sheet-title">Название шаблона
-          <input type="text" data-estimate-title value="<%= estimate.title %>" required>
+          <input type="text" id="template-name" data-estimate-title value="<%= estimate.title %>" required>
         </label>
         <div class="estimate-table-scroll" tabindex="0" role="region" aria-label="Шаблон сметы">
           <table class="estimate-table">
@@ -83,6 +93,7 @@
         <button class="btn btn-accent btn-small" type="submit">Сохранить шаблон</button>
       </div>
       <textarea data-estimate-data hidden><%= JSON.stringify(estimate) %></textarea>
+      <textarea data-estimate-catalog-data hidden><%= JSON.stringify({ entries: catalogEntries.map(({ id, type, title, category, unitId, archived }) => ({ id, type, title, category, unitId, archived })), units: estimateUnits }) %></textarea>
     </form>
 
     <template id="estimate-stage-template">
@@ -131,12 +142,13 @@
       <tr class="estimate-item">
         <th class="estimate-row-index" scope="row" data-sheet-row></th>
         <td class="estimate-position-index" data-item-number></td>
-        <td class="estimate-cell-input"><input type="text" data-item-field="title" aria-label="Наименование" required></td>
         <td class="estimate-cell-input">
-          <select data-item-field="unit" aria-label="Единица измерения" required>
-            <option value="" disabled>Выберите единицу</option>
-            <%- include('../partials/estimate-unit-options', { estimateUnits }) %>
+          <select data-item-field="catalogId" aria-label="Наименование из справочника" required>
+            <option value="" disabled selected>Выберите позицию</option>
           </select>
+        </td>
+        <td class="estimate-cell-input">
+          <input type="text" data-item-field="unit" aria-label="Единица измерения из справочника" readonly>
         </td>
         <% for (const column of [
           { field: 'price', letter: 'D', label: 'цены' },
@@ -158,5 +170,6 @@
   </main>
   <script src="/js/estimate-formulas.js"></script>
   <script src="/js/estimate-editor.js"></script>
+  <script src="/js/confirm-delete.js"></script>
 </body>
 </html>

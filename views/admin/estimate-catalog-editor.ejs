@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: (entry.id ? 'Редактирование позиции' : 'Новая позиция') + ' — Админка' }) %>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/estimate-catalog.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'estimateCatalog', newRequestsCount }) %>
+
+  <main class="container admin-main estimate-catalog-main">
+    <div class="admin-section-header estimate-catalog-header">
+      <div>
+        <h1 class="admin-section-title"><%= entry.id ? 'Редактирование позиции' : 'Новая позиция' %></h1>
+        <p class="estimate-catalog-intro">Работы и материалы</p>
+      </div>
+      <a href="/admin/estimate-catalog" class="btn btn-outline btn-small">К справочнику</a>
+    </div>
+
+    <% if (saved) { %>
+      <div class="alert alert-success" role="status">Позиция сохранена.</div>
+    <% } %>
+    <% if (error) { %>
+      <div class="alert alert-error" role="alert" id="catalog-editor-error"><%= error %></div>
+    <% } %>
+
+    <form class="admin-card admin-upload-form estimate-catalog-editor" method="POST" action="/admin/estimate-catalog<%= entry.id ? '/' + encodeURIComponent(entry.id) : '' %>"<% if (error) { %> aria-describedby="catalog-editor-error"<% } %>>
+      <% if (entry.id) { %><input type="hidden" name="revision" value="<%= entry.revision %>"><% } %>
+      <p class="estimate-catalog-form-hint">Поля со знаком * обязательны.</p>
+
+      <label>Тип позиции *
+        <select name="type" required>
+          <option value="material"<%= entry.type === 'material' ? ' selected' : '' %>>Материал</option>
+          <option value="work"<%= entry.type === 'work' ? ' selected' : '' %>>Работа</option>
+        </select>
+      </label>
+
+      <label>Наименование *
+        <textarea name="title" rows="3" required><%= entry.title %></textarea>
+      </label>
+
+      <div class="estimate-catalog-editor-grid">
+        <div class="estimate-catalog-unit-field">
+          <label>Единица измерения *
+            <select name="unitId" required aria-describedby="catalog-unit-hint">
+              <option value=""<%= !entry.unitId ? ' selected' : '' %> disabled>Выберите единицу</option>
+              <% units.forEach(function(unit) { %>
+                <option value="<%= unit.id %>"<%= String(entry.unitId || '') === String(unit.id) ? ' selected' : '' %>><%= unit.value %> — <%= unit.label %></option>
+              <% }); %>
+            </select>
+          </label>
+          <p class="field-hint" id="catalog-unit-hint"><a href="/admin/calculator/directory#estimate-units" target="_blank" rel="noopener">Справочник единиц измерений</a></p>
+        </div>
+        <label>Цена за единицу, ₽
+          <input type="text" name="price" value="<%= entry.price %>" inputmode="decimal" autocomplete="off" aria-describedby="catalog-price-hint">
+          <span class="field-hint" id="catalog-price-hint">Необязательно. Например: 1250,1234. Все знаки после запятой сохраняются.</span>
+        </label>
+      </div>
+
+      <label>Категория
+        <input type="text" name="category" value="<%= entry.category %>" placeholder="Например, фундамент">
+      </label>
+
+      <label>Описание
+        <textarea name="description" rows="4"><%= entry.description %></textarea>
+      </label>
+
+      <div class="estimate-catalog-archive-control">
+        <label class="admin-checkbox">
+          <input type="checkbox" name="archived" value="1"<%= entry.archived ? ' checked' : '' %> aria-describedby="catalog-archive-hint">
+          В архиве
+        </label>
+        <p class="field-hint" id="catalog-archive-hint">Архивная позиция сохраняется в справочнике. Чтобы вернуть её в действующие, снимите отметку.</p>
+      </div>
+
+      <div class="admin-form-actions">
+        <button type="submit" class="btn btn-accent btn-small"><%= entry.id ? 'Сохранить изменения' : 'Добавить позицию' %></button>
+        <a href="/admin/estimate-catalog" class="btn btn-ghost btn-small">Отмена</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

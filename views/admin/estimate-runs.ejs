@@ -6,6 +6,7 @@
   <%- include('../partials/head-meta', { titleText: 'Расчёт смет — Админка' }) %>
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/estimate-runs.css">
+  <link rel="stylesheet" href="/css/estimate-templates.css">
 </head>
 <body class="admin-body">
   <%- include('../partials/admin-header', { active: 'estimateRuns', newRequestsCount }) %>
@@ -23,9 +24,14 @@
         <p class="admin-empty">Шаблонов для заполнения пока нет.</p>
       <% } %>
       <% for (const template of templates) { %>
-        <article class="admin-card estimate-list-item">
+        <article class="admin-card estimate-list-item estimate-template-list-item">
           <h3><%= template.title %></h3>
-          <a class="btn btn-outline btn-small" href="/admin/estimate-runs/new?template=<%= encodeURIComponent(template.id) %>">Рассчитать</a>
+          <div class="estimate-editor-links estimate-template-actions">
+            <a class="btn btn-outline btn-small" href="/admin/estimate-runs/new?template=<%= encodeURIComponent(template.id) %>">Рассчитать</a>
+            <% if (isSuperadmin) { %>
+              <a class="btn btn-outline btn-small" href="/admin/estimates/<%= encodeURIComponent(template.id) %>">Редактировать</a>
+            <% } %>
+          </div>
         </article>
       <% } %>
     </section>

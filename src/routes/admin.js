@@ -16,12 +16,15 @@ const { getOfficeContacts, normalizeOfficeContacts, OfficeContactsValidationErro
 const { getLeads, updateLeadStatus, updateLeadComment, deleteLead } = require('../data/leadsStore');
 const { getAdmin, verifyLogin, updateCredentials } = require('../data/adminStore');
 const {
-  getEstimates, saveEstimate, getEstimateRuns, saveEstimateRun, getEstimateUnits, saveEstimateUnit,
+  getEstimates, saveEstimate, deleteEstimate, getEstimateRuns, saveEstimateRun, getEstimateUnits, saveEstimateUnit,
 } = require('../data/estimatesStore');
+const estimateCatalogStore = require('../data/estimateCatalogStore');
 const {
   EstimateValidationError, normalizeEstimateUnit, normalizeEstimateTemplate, asEstimateTemplate, copyEstimateTemplate,
   getEstimateEditorDraft, normalizeEstimateRun,
 } = require('../utils/estimates');
+const { normalizeEstimateRunSheet, hasEstimateRunRowChanges } = require('../utils/estimateRunSheet');
+const { prepareEstimateRunPrices } = require('../utils/estimateRunPrices');
 const { buildEstimateWorkbook } = require('../utils/estimateWorkbook');
 const { buildProjectPdf } = require('../utils/projectPresentation');
 const { formatTotal } = require('../../public/js/estimate-totals');
@@ -112,26 +115,33 @@ router.use((req, res, next) => {
   next();
 });
 
+router.use('/estimate-catalog', require('./estimateCatalogAdmin').createEstimateCatalogRouter({ countNewLeads }));
+
 router.use('/estimates', requireAuth, (req, res, next) => {
-  if (!res.locals.isSuperadmin) return res.sendStatus(403);
+  const isUnitUpdate = req.method === 'POST' && /^\/units(?:\/[^/]+)?\/?$/.test(req.path);
+  if (!res.locals.isSuperadmin && !isUnitUpdate) return res.sendStatus(403);
   next();
 });
 
-async function renderEstimateList(res, templates, { status = 200, copyError = null } = {}) {
-  const estimates = templates.map(({ id, title }) => ({ id, title }));
-  return res.status(status).render('admin/estimates', { estimates, copyError, newRequestsCount: await countNewLeads() });
+async function renderEstimateList(res, templates, { status = 200, copyError = null, deleteError = null, deleted = false } = {}) {
+  const estimates = templates.map(({ id, title, revision }) => ({ id, title, revision }));
+  return res.status(status).render('admin/estimates', { estimates, copyError, deleteError, deleted, newRequestsCount: await countNewLeads() });
 }
 
 router.get('/estimates', asyncRoute(async (req, res) => {
-  return renderEstimateList(res, await getEstimates());
+  return renderEstimateList(res, await getEstimates(), { deleted: req.query.deleted === '1' });
 }));
 
 async function renderEstimateEditor(req, res, estimate) {
   const constructionStages = (await getContent()).stages || [];
+  const [catalogEntries, estimateUnits] = await Promise.all([
+    estimateCatalogStore.getCatalogEntries(), getEstimateUnits(),
+  ]);
   res.render('admin/estimate-editor', {
-    estimate: getEstimateEditorDraft(estimate, constructionStages),
+    estimate: getEstimateEditorDraft(estimate, constructionStages, { catalogEntries, estimateUnits }),
     constructionStages,
-    estimateUnits: await getEstimateUnits(),
+    estimateUnits,
+    catalogEntries,
     saved: req.query.saved === '1',
     newRequestsCount: await countNewLeads(),
   });
@@ -152,7 +162,10 @@ async function persistEstimate(req, res) {
   if (req.params.id && !existing) return res.status(404).json({ error: 'Шаблон не найден.' });
   let values;
   try {
-    values = normalizeEstimateTemplate(req.body, existing, (await getContent()).stages || []);
+    const [content, catalogEntries, estimateUnits] = await Promise.all([
+      getContent(), estimateCatalogStore.getCatalogEntries(), getEstimateUnits(),
+    ]);
+    values = normalizeEstimateTemplate(req.body, existing, content.stages || [], { catalogEntries, estimateUnits });
   } catch (error) {
     if (!(error instanceof EstimateValidationError)) throw error;
     return res.status(422).json({ error: error.message });
@@ -209,9 +222,29 @@ async function persistEstimateUnit(req, res) {
   res.redirect('/admin/calculator/directory?saved=1#estimate-units');
 }
 
+async function removeEstimate(req, res) {
+  const supplied = req.body?.revision;
+  const revision = typeof supplied === 'string' && /^[1-9]\d*$/.test(supplied) ? Number(supplied) : supplied;
+  let result;
+  if (!Number.isSafeInteger(revision) || revision < 1) {
+    result = { status: 422, message: 'Не указана версия шаблона. Обновите страницу перед удалением.' };
+  } else {
+    result = await deleteEstimate(req.params.id, revision);
+  }
+  if (result.status) {
+    const message = result.message || (result.status === 404 ? 'Шаблон не найден.'
+      : 'Шаблон уже изменён в другой вкладке. Проверьте актуальную версию перед удалением.');
+    return renderEstimateList(res, await getEstimates(), {
+      status: result.status, deleteError: { id: req.params.id, message },
+    });
+  }
+  return res.redirect(303, '/admin/estimates?deleted=1');
+}
+
 router.post('/estimates/units', asyncRoute(persistEstimateUnit));
 router.post('/estimates/units/:id', asyncRoute(persistEstimateUnit));
 router.post('/estimates/:id/copy', asyncRoute(persistEstimateCopy));
+router.post('/estimates/:id/delete', asyncRoute(removeEstimate));
 router.post('/estimates', asyncRoute(persistEstimate));
 router.post('/estimates/:id', asyncRoute(persistEstimate));
 
@@ -226,9 +259,15 @@ router.get('/estimate-runs', asyncRoute(async (req, res) => {
 }));
 
 async function renderEstimateRun(req, res, template, run) {
+  const [catalogEntries, estimateUnits] = await Promise.all([
+    estimateCatalogStore.getCatalogEntries(), getEstimateUnits(),
+  ]);
+  const { entries } = prepareEstimateRunPrices(template, run.entries || {}, { catalogEntries, estimateUnits });
   res.render('admin/estimate-run-editor', {
     template,
-    run,
+    run: { ...run, entries },
+    catalogEntries,
+    estimateUnits,
     isBaseCell,
     saved: req.query.saved === '1',
     newRequestsCount: await countNewLeads(),
@@ -268,10 +307,10 @@ async function persistEstimateRun(req, res) {
     return res.status(422).json({ error: 'Проверьте структуру данных сметы.' });
   }
   const allowedFields = req.params.id
-    ? ['title', 'entries', 'revision']
-    : ['title', 'entries', 'templateId', 'templateRevision'];
+    ? ['title', 'entries', 'revision', 'sheet']
+    : ['title', 'entries', 'templateId', 'templateRevision', 'sheet'];
   if (Object.keys(draft).some((field) => !allowedFields.includes(field))) {
-    return res.status(422).json({ error: 'В расчёте можно менять название и значения базовых ячеек.' });
+    return res.status(422).json({ error: 'В расчёте можно менять название, строки, формулы и значения ячеек.' });
   }
 
   const existing = req.params.id && (await getEstimateRuns()).find((entry) => entry.id === req.params.id);
@@ -284,10 +323,18 @@ async function persistEstimateRun(req, res) {
 
   let values;
   try {
-    const prepared = asEstimateTemplate(template);
+    const source = asEstimateTemplate(template);
+    let prepared = source;
+    if (Object.hasOwn(draft, 'sheet')) {
+      const [catalogEntries, estimateUnits] = await Promise.all([
+        estimateCatalogStore.getCatalogEntries(), getEstimateUnits(),
+      ]);
+      prepared = normalizeEstimateRunSheet(draft.sheet, prepared, { catalogEntries, estimateUnits });
+    }
     values = {
       template: prepared,
       ...normalizeEstimateRun(draft, prepared),
+      ...((existing?.customRows === true || hasEstimateRunRowChanges(source, prepared)) && { customRows: true }),
       ...(existing?.referencePaymentSchedule && { referencePaymentSchedule: existing.referencePaymentSchedule }),
       ...(existing?.referenceConstructionSchedule && { referenceConstructionSchedule: existing.referenceConstructionSchedule }),
       ...(existing?.referenceProfit && { referenceProfit: existing.referenceProfit }),
@@ -408,7 +455,7 @@ async function renderContentPage(req, res, page, { error = null, status = 200 } 
   const content = await getContent();
   res.status(status).render(CONTENT_PAGES[page], {
     content,
-    estimateUnits: page === 'calculatorDirectory' && res.locals.isSuperadmin ? await getEstimateUnits() : [],
+    estimateUnits: page === 'calculatorDirectory' ? await getEstimateUnits() : [],
     estimateRuns: page === 'houses' ? (await getEstimateRuns()).map(({ id, title }) => ({ id, title })) : [],
     homepage: page === 'home' ? getHomePage(content) : null,
     ...(page === 'calculatorDirectory' ? { materialTypes: MATERIAL_TYPES, getOptionMaterial, isWallBlock } : {}),

@@ -1,6 +1,9 @@
 (function () {
   const form = document.querySelector('[data-estimate-form]');
   const draft = JSON.parse(form.querySelector('[data-estimate-data]').value);
+  const catalog = JSON.parse(form.querySelector('[data-estimate-catalog-data]').value);
+  const catalogById = new Map(catalog.entries.map((entry) => [String(entry.id), entry]));
+  const unitsById = new Map(catalog.units.map((unit) => [String(unit.id), unit]));
   const footer = form.querySelector('[data-estimate-footer]');
   const table = footer.parentElement;
   let nextGroupId = 0;
@@ -19,17 +22,64 @@
     return document.querySelector(`#estimate-${type}-template`).content.firstElementChild.cloneNode(true);
   }
 
-  function setItemField(control, value = '') {
-    if (control instanceof HTMLSelectElement && value && ![...control.options].some((option) => option.value === value)) {
-      control.add(new Option(value, value));
-    }
-    control.value = value;
+  function catalogOptionLabel(entry) {
+    const category = entry.category ? ` — ${entry.category}` : '';
+    return `${entry.title}${category}`;
   }
 
-  function updateUnitLabels(select) {
-    for (const option of select.querySelectorAll('[data-unit-label]')) {
-      option.textContent = option.selected ? option.value : option.dataset.unitLabel;
+  function updateCatalogSelection(row) {
+    const select = row.querySelector('[data-item-field="catalogId"]');
+    const unitControl = row.querySelector('[data-item-field="unit"]');
+    const option = select.selectedOptions[0];
+    const entry = catalogById.get(select.value);
+    if (option?.dataset.savedPosition) {
+      row.dataset.title = option.dataset.savedTitle;
+      row.dataset.unitId = option.dataset.savedUnitId;
+      row.dataset.catalogId = option.dataset.savedCatalogId;
+      unitControl.value = option.dataset.savedUnit;
+    } else if (entry && entry.type === row.dataset.type && !entry.archived) {
+      row.dataset.title = entry.title;
+      row.dataset.unitId = entry.unitId || '';
+      row.dataset.catalogId = entry.id;
+      unitControl.value = unitsById.get(String(entry.unitId))?.value || '';
+    } else {
+      row.dataset.title = '';
+      row.dataset.unitId = '';
+      row.dataset.catalogId = '';
+      unitControl.value = '';
     }
+    unitControl.title = unitsById.get(row.dataset.unitId)?.label || unitControl.value;
+    select.title = option?.textContent || '';
+  }
+
+  function fillCatalogOptions(row, savedValues) {
+    const select = row.querySelector('[data-item-field="catalogId"]');
+    select.options[0].textContent = row.dataset.type === 'work' ? 'Выберите работу' : 'Выберите материал';
+    for (const entry of catalog.entries) {
+      if (entry.type === row.dataset.type && !entry.archived) {
+        select.add(new Option(catalogOptionLabel(entry), String(entry.id)));
+      }
+    }
+    const savedId = String(savedValues?.catalogId || '');
+    const linked = catalogById.get(savedId);
+    if (linked && linked.type === row.dataset.type && !linked.archived) {
+      select.value = savedId;
+    } else if (savedValues?.title || savedId) {
+      const title = savedValues.title || linked?.title || 'Без наименования';
+      const status = !savedId ? '' : !linked ? ' (нет в справочнике)' : linked.archived ? ' (в архиве)' : ' (тип позиции изменён)';
+      const keepCatalogValue = savedId && (!linked || linked.type === row.dataset.type);
+      let optionValue = keepCatalogValue ? savedId : '__saved_estimate_position__';
+      while (!keepCatalogValue && catalogById.has(optionValue)) optionValue += '_';
+      const option = new Option(`Из сохранённого шаблона: ${title}${status}`, optionValue, false, true);
+      option.disabled = true;
+      option.dataset.savedPosition = '1';
+      option.dataset.savedTitle = title;
+      option.dataset.savedCatalogId = savedId;
+      option.dataset.savedUnitId = String(savedValues.unitId || linked?.unitId || '');
+      option.dataset.savedUnit = savedValues.unit ?? unitsById.get(option.dataset.savedUnitId)?.value ?? '';
+      select.add(option);
+    }
+    updateCatalogSelection(row);
   }
 
   function updateBaseCell(cell, base) {
@@ -42,13 +92,10 @@
   function addItem(groupTotalRow, savedValues) {
     const item = cloneRow('item');
     item.dataset.groupId = groupTotalRow.dataset.groupId;
+    const heading = groupRows(groupTotalRow.closest('.estimate-stage'), item.dataset.groupId)[0];
+    item.dataset.type = heading.dataset.type;
     if (savedValues?.materialId) item.dataset.materialId = savedValues.materialId;
-    for (const input of item.querySelectorAll('[data-item-field]')) {
-      setItemField(input, savedValues?.[input.dataset.itemField]);
-    }
-    const unit = item.querySelector('[data-item-field="unit"]');
-    if (!savedValues && [...unit.options].some((option) => option.value === 'шт.')) unit.value = 'шт.';
-    updateUnitLabels(unit);
+    fillCatalogOptions(item, savedValues);
     for (const toggle of item.querySelectorAll('[data-base-cell]')) {
       const field = toggle.dataset.baseCell;
       const cell = toggle.closest('.estimate-formula-cell');
@@ -146,8 +193,12 @@
   }
 
   function readItem(row) {
-    const item = Object.fromEntries([...row.querySelectorAll('[data-item-field]')]
-      .map((input) => [input.dataset.itemField, input.value]));
+    const item = {
+      title: row.dataset.title,
+      unit: row.querySelector('[data-item-field="unit"]').value,
+    };
+    if (row.dataset.catalogId) item.catalogId = row.dataset.catalogId;
+    if (row.dataset.unitId) item.unitId = row.dataset.unitId;
     item.baseCells = [...row.querySelectorAll('[data-base-cell]:checked')].map((toggle) => toggle.dataset.baseCell);
     item.formulas = Object.fromEntries([...row.querySelectorAll('[data-cell-formula]:not(:disabled)')]
       .filter((input) => input.value.trim())
@@ -189,7 +240,7 @@
       const group = addGroup(stage, { type: button.dataset.addGroup, items: [] });
       group.querySelector('[data-add-item]').focus();
     } else if (button.hasAttribute('data-add-item')) {
-      addItem(button.closest('tr')).querySelector('select, input:not([type="hidden"])').focus();
+      addItem(button.closest('tr')).querySelector('[data-item-field="catalogId"]').focus();
     } else if (button.hasAttribute('data-remove-item')) {
       const item = button.closest('.estimate-item');
       if (!canRemoveRows([item], previousRows)) return;
@@ -218,7 +269,7 @@
 
   form.addEventListener('change', (event) => {
     const control = event.target;
-    if (control.matches('[data-item-field="unit"]')) updateUnitLabels(control);
+    if (control.matches('[data-item-field="catalogId"]')) updateCatalogSelection(control.closest('.estimate-item'));
     if (!control.matches('[data-base-cell]')) return;
 
     const cell = control.closest('.estimate-formula-cell');
@@ -259,4 +310,12 @@
 
   draft.stages.forEach(addStage);
   numberSheetRows();
+  function focusTemplateName() {
+    if (window.location.hash !== '#template-name') return;
+    const input = form.querySelector('#template-name');
+    input.focus();
+    input.select();
+  }
+  window.addEventListener('hashchange', focusTemplateName);
+  focusTemplateName();
 })();

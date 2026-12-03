@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: 'Админка — работы и материалы' }) %>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/estimate-catalog.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'estimateCatalog', newRequestsCount }) %>
+
+  <main class="container admin-main estimate-catalog-main">
+    <div class="admin-section-header estimate-catalog-header">
+      <div>
+        <h1 class="admin-section-title">Работы и материалы</h1>
+        <p class="estimate-catalog-intro">Справочник позиций для смет: наименования, единицы измерения и цены.</p>
+      </div>
+      <div class="estimate-catalog-actions">
+        <a href="/admin/calculator/directory#estimate-units" class="btn btn-outline btn-small">Единицы измерения</a>
+        <a href="/admin/estimate-catalog/new" class="btn btn-accent btn-small">Добавить позицию</a>
+      </div>
+    </div>
+
+    <% if (saved) { %>
+      <div class="alert alert-success" role="status">Позиция сохранена.</div>
+    <% } %>
+    <% if (imported) { %>
+      <div class="alert alert-success" role="status">Импорт завершён. Добавлено позиций: <%= imported.created %>. Пропущено: <%= imported.skipped %>. Добавлено единиц измерения: <%= imported.unitsCreated %>.</div>
+    <% } %>
+    <% if (error) { %>
+      <div class="alert alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <dl class="estimate-catalog-counts" aria-label="Количество позиций в справочнике">
+      <div><dt>Всего позиций</dt><dd><%= counts.total %></dd></div>
+      <div><dt>Материалы</dt><dd><%= counts.material %></dd></div>
+      <div><dt>Работы</dt><dd><%= counts.work %></dd></div>
+    </dl>
+
+    <section class="admin-card estimate-catalog-filters" aria-labelledby="catalog-filters-title">
+      <h2 id="catalog-filters-title" class="estimate-catalog-section-title">Поиск по справочнику</h2>
+      <form class="admin-upload-form estimate-catalog-filter-form" method="GET" action="/admin/estimate-catalog">
+        <label class="estimate-catalog-search">Поиск
+          <input type="search" name="q" value="<%= filters.q || '' %>" placeholder="Наименование или категория">
+        </label>
+        <label>Тип позиции
+          <select name="type">
+            <option value=""<%= !filters.type ? ' selected' : '' %>>Все типы</option>
+            <option value="material"<%= filters.type === 'material' ? ' selected' : '' %>>Материалы</option>
+            <option value="work"<%= filters.type === 'work' ? ' selected' : '' %>>Работы</option>
+          </select>
+        </label>
+        <label>Единица измерения
+          <select name="unitId">
+            <option value=""<%= !filters.unitId ? ' selected' : '' %>>Все единицы</option>
+            <% units.forEach(function(unit) { %>
+              <option value="<%= unit.id %>"<%= String(filters.unitId || '') === String(unit.id) ? ' selected' : '' %>><%= unit.value %> — <%= unit.label %></option>
+            <% }); %>
+          </select>
+        </label>
+        <label>Архив
+          <select name="archived">
+            <option value=""<%= !filters.archived ? ' selected' : '' %>>Действующие позиции</option>
+            <option value="all"<%= filters.archived === 'all' ? ' selected' : '' %>>Все позиции</option>
+            <option value="1"<%= filters.archived === '1' ? ' selected' : '' %>>Только архив</option>
+          </select>
+        </label>
+        <div class="admin-form-actions estimate-catalog-filter-actions">
+          <button type="submit" class="btn btn-accent btn-small">Найти</button>
+          <a href="/admin/estimate-catalog" class="btn btn-ghost btn-small">Сбросить</a>
+        </div>
+      </form>
+    </section>
+
+    <details class="admin-card estimate-catalog-import">
+      <summary>Импорт из Excel</summary>
+      <p id="catalog-import-hint">Загрузите файл .xlsx с работами и материалами. Импорт сохраняет новые позиции и не перезаписывает существующие.</p>
+      <form class="admin-upload-form estimate-catalog-import-form" method="POST" action="/admin/estimate-catalog/import" enctype="multipart/form-data">
+        <label>Файл Excel
+          <input type="file" name="workbook" accept=".xlsx" required aria-describedby="catalog-import-hint">
+        </label>
+        <button type="submit" class="btn btn-outline btn-small">Импортировать</button>
+      </form>
+    </details>
+
+    <section class="estimate-catalog-results" aria-labelledby="catalog-results-title">
+      <div class="estimate-catalog-results-heading">
+        <h2 id="catalog-results-title" class="estimate-catalog-section-title">Позиции</h2>
+        <span class="admin-section-count">Найдено: <%= entries.length %></span>
+      </div>
+      <% if (!entries.length) { %>
+        <div class="admin-card estimate-catalog-empty">
+          <p>Позиций не найдено.</p>
+          <p>Измените параметры поиска или добавьте новую позицию.</p>
+          <a href="/admin/estimate-catalog/new" class="btn btn-outline btn-small">Добавить позицию</a>
+        </div>
+      <% } else { %>
+        <div class="estimate-catalog-table-wrap">
+          <table class="estimate-catalog-table">
+            <caption class="estimate-catalog-visually-hidden">Работы и материалы по выбранным параметрам поиска</caption>
+            <colgroup>
+              <col class="estimate-catalog-col-title">
+              <col class="estimate-catalog-col-type">
+              <col class="estimate-catalog-col-unit">
+              <col class="estimate-catalog-col-price">
+              <col class="estimate-catalog-col-actions">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Наименование</th>
+                <th scope="col">Тип</th>
+                <th scope="col">Ед. изм.</th>
+                <th scope="col" class="estimate-catalog-price">Цена за ед., ₽</th>
+                <th scope="col"><span class="estimate-catalog-visually-hidden">Действия</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% entries.forEach(function(entry) { const editPath = '/admin/estimate-catalog/' + encodeURIComponent(entry.id) + '/edit'; %>
+                <tr>
+                  <th scope="row" class="estimate-catalog-position">
+                    <a href="<%= editPath %>" class="estimate-catalog-title"><%= entry.title %></a>
+                    <% if (entry.category) { %><span class="estimate-catalog-category"><%= entry.category %></span><% } %>
+                    <% if (entry.archived) { %><span class="estimate-catalog-archive-badge">В архиве</span><% } %>
+                  </th>
+                  <td data-label="Тип"><%= entry.type === 'work' ? 'Работа' : 'Материал' %></td>
+                  <td data-label="Ед. изм." title="<%= entry.unit ? entry.unit.label : '' %>"><%= entry.unit ? entry.unit.value : '—' %></td>
+                  <td data-label="Цена за ед., ₽" class="estimate-catalog-price"><%= entry.price == null || entry.price === '' ? '—' : entry.price %></td>
+                  <td class="estimate-catalog-row-actions"><a href="<%= editPath %>" class="btn btn-outline btn-small" aria-label="Редактировать: <%= entry.title %>">Редактировать</a></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+  </main>
+</body>
+</html>

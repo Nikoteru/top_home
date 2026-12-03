@@ -1,6 +1,7 @@
 const {
   columns, evaluateEstimate, getWorksheetRows, isBaseCell, normalizeEntry, validateTemplateFormulas,
 } = require('../../public/js/estimate-formulas');
+const { bindEstimateTemplateCatalog, createTemplateCatalogResolver } = require('./estimateTemplateCatalog');
 
 const fields = Object.keys(columns);
 
@@ -51,7 +52,9 @@ function estimateStageSelection(stage, existing, constructionStages) {
   throw new EstimateValidationError('Выберите этап из списка «Этапы стройки».');
 }
 
-function normalizeEstimateTemplate(draft, existing, constructionStages) {
+function normalizeEstimateTemplate(draft, existing, constructionStages, catalogContext) {
+  const resolveCatalogItem = catalogContext === undefined || catalogContext === null ? null
+    : createTemplateCatalogResolver(existing, constructionStages, catalogContext, EstimateValidationError);
   const savedMaterialIds = new Set((existing?.stages || []).flatMap((stage) => stage.groups)
     .filter((group) => group.type === 'material')
     .flatMap((group) => group.items.map((item) => item.materialId).filter(Boolean)));
@@ -74,7 +77,8 @@ function normalizeEstimateTemplate(draft, existing, constructionStages) {
         return {
           type: group.type,
           items: rows(group.items).map((item) => {
-            const name = title(item?.title, 'Название позиции');
+            const identity = resolveCatalogItem ? resolveCatalogItem(item, group.type, selection) : null;
+            const name = identity?.title || title(item?.title, 'Название позиции');
             const legacyBase = item.baseCells === undefined && typeof item.base === 'boolean';
             if (!legacyBase && (!Array.isArray(item.baseCells) || item.baseCells.some((field) => !fields.includes(field)))) {
               throw new EstimateValidationError(`Проверьте базовые ячейки позиции «${name}».`);
@@ -91,11 +95,13 @@ function normalizeEstimateTemplate(draft, existing, constructionStages) {
               if (expression.trim()) formulas[field] = expression.trim();
             }
             return {
-              title: name,
-              unit: title(item.unit, 'Единица измерения'),
+              ...(identity || { title: name, unit: title(item.unit, 'Единица измерения'),
+                ...(item.catalogId ? { catalogId: item.catalogId } : {}),
+                ...(item.unitId ? { unitId: item.unitId } : {}),
+                ...(group.type === 'material' && savedMaterialIds.has(item.materialId) ? { materialId: item.materialId } : {}),
+              }),
               baseCells,
               formulas,
-              ...(group.type === 'material' && savedMaterialIds.has(item.materialId) ? { materialId: item.materialId } : {}),
             };
           }),
         };
@@ -112,8 +118,9 @@ function asEstimateTemplate(estimate) {
   const stages = estimate.stages.map((stage) => {
     const groups = new Map();
     for (const group of stage.groups) {
-      const items = group.items.map(({ title, unit, materialId }) => ({
+      const items = group.items.map(({ title, unit, materialId, catalogId, unitId }) => ({
         title, unit, baseCells: [...fields], formulas: {}, ...(materialId ? { materialId } : {}),
+        ...(catalogId ? { catalogId } : {}), ...(unitId ? { unitId } : {}),
       }));
       const first = groups.get(group.type);
       if (first) first.items.push(...items);
@@ -132,13 +139,14 @@ function copyEstimateTemplate(estimate, name) {
   };
 }
 
-function getEstimateEditorDraft(estimate, constructionStages) {
+function getEstimateEditorDraft(estimate, constructionStages, catalogContext) {
   const template = asEstimateTemplate(estimate);
   const stages = template.stages.map((stage) => {
     const selected = findConstructionStage(stage, constructionStages);
     return selected ? { ...stage, stageId: String(selected.id) } : stage;
   });
-  return { ...template, stages };
+  const draft = { ...template, stages };
+  return catalogContext === undefined || catalogContext === null ? draft : bindEstimateTemplateCatalog(draft, catalogContext);
 }
 
 function checkCellErrors(errors) {
@@ -193,4 +201,5 @@ function normalizeEstimateRun(draft, template) {
 module.exports = {
   EstimateValidationError, normalizeEstimateUnit, normalizeEstimateTemplate, asEstimateTemplate, copyEstimateTemplate, getEstimateEditorDraft,
   normalizeEstimateRun,
+  bindEstimateTemplateCatalog,
 };

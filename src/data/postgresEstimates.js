@@ -96,9 +96,23 @@ function createPostgresEstimates(database, titleKey) {
     });
   }
 
+  function deleteEstimate(id, revision) {
+    return database.transaction(async (client) => {
+      await lockWrites(client, templates);
+      const result = await client.query(`SELECT data FROM ${templates} WHERE id = $1`, [id]);
+      const current = result.rows[0]?.data;
+      if (!current) return { status: 404 };
+      if (!Number.isSafeInteger(revision) || revision < 1 || current.revision !== revision) return { status: 409 };
+      // DELETE waits for a new run's FOR SHARE lock, preserving that run's snapshot.
+      const removed = await client.query(`DELETE FROM ${templates} WHERE id = $1 AND revision = $2`, [id, revision]);
+      return removed.rowCount ? { id } : { status: 409 };
+    });
+  }
+
   return {
     getEstimates: () => list(templates),
     saveEstimate: (id, revision, values) => saveDocument(templates, id, revision, values),
+    deleteEstimate,
     getEstimateRuns: () => list(runs),
     saveEstimateRun: (id, revision, values) => saveDocument(runs, id, revision, values),
     getMaterials: () => list(materials),
