@@ -1,6 +1,8 @@
 node_modules/
 .env
 src/data/admin.json
+src/data/admin-sessions.json
+src/data/admin-sessions.json.*.tmp
 src/data/leads.json
 src/data/estimates.json
 src/data/estimates.json.tmp

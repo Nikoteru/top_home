@@ -7,6 +7,7 @@ const ExcelJS = require('exceljs');
 const JSZip = require('jszip');
 const rateLimit = require('express-rate-limit');
 const asyncRoute = require('../middleware/asyncRoute');
+const { ADMIN_SESSION_COOKIE } = require('../middleware/adminSession');
 const { getContent, saveContent } = require('../data/store');
 const { DEFAULT_HOME_HEADINGS, getHomeHeadings } = require('../data/homeHeadings');
 const { MATERIAL_TYPES, getOptionMaterial, isWallBlock } = require('../data/projectMaterialTypes');
@@ -423,14 +424,21 @@ router.post('/login', loginLimiter, asyncRoute(async (req, res, next) => {
       if (error) return next(error);
       req.session.isAdmin = true;
       req.session.adminRole = role;
-      res.redirect(redirectTo);
+      req.session.save((saveError) => {
+        if (saveError) return next(saveError);
+        res.redirect(redirectTo);
+      });
     });
   }
   res.status(401).render('admin/login', { error: 'Неверный логин или пароль' });
 }));
 
-router.post('/logout', (req, res) => {
-  req.session.destroy(() => res.redirect('/admin/login'));
+router.post('/logout', (req, res, next) => {
+  req.session.destroy((error) => {
+    if (error) return next(error);
+    res.clearCookie(ADMIN_SESSION_COOKIE, { path: '/' });
+    res.redirect('/admin/login');
+  });
 });
 
 // ---- Панель управления (всё, что ниже, требует входа) ----

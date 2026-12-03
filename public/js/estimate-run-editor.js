@@ -1,7 +1,7 @@
 (() => {
   const form = document.querySelector('[data-estimate-run-form]');
   const { template, runId, revision, entries = {}, catalog } = JSON.parse(form.querySelector('[data-estimate-run-data]').value);
-  const { columns, getWorksheetRows, evaluateEstimate, isBaseCell } = window.estimateFormulas;
+  const { columns, getWorksheetRows, evaluateEstimate, isBaseCell, normalizeEntry } = window.estimateFormulas;
   const { formatTotal } = window.estimateTotals;
   const fields = Object.keys(columns);
   const labels = { price: 'Цена за единицу', quantity: 'Количество', amount: 'Сумма' };
@@ -18,6 +18,7 @@
   let worksheet = getWorksheetRows(template);
   const entriesByItem = new Map([...worksheet].map(([row, { item }]) => [item, { ...(entries[row] || {}) }]));
   let activeEditor = null;
+  let modeMenu = null;
   let saving = false;
 
   function showSaveError(message) {
@@ -47,6 +48,134 @@
   function setBaseCell(item, field, base) {
     item.baseCells = fields.filter((key) => key === field ? base : isBaseCell(item, key));
     delete item.base;
+  }
+
+  function currentCell(item, field) {
+    const position = [...worksheet].find(([, value]) => value.item === item);
+    if (!position) return null;
+    const row = position[0];
+    const cell = form.querySelector(`[data-run-item][data-run-row="${row}"] [data-run-cell="${field}"]`);
+    return cell ? { row, cell } : null;
+  }
+
+  function closeModeMenu(restoreFocus = false) {
+    if (!modeMenu) return;
+    const { element, item, field } = modeMenu;
+    modeMenu = null;
+    element.remove();
+    if (restoreFocus) {
+      const current = currentCell(item, field);
+      (current?.cell.querySelector('input') || current?.cell)?.focus();
+    }
+  }
+
+  function valueForBaseCell(item, field, row) {
+    const result = evaluateEstimate(template, readEntries());
+    if (result.errors[columns[field] + row]) return '';
+    if (field === 'amount') {
+      const cents = result.amountCents[row];
+      if (cents == null) return '';
+      const amount = BigInt(cents);
+      const absolute = amount < 0n ? -amount : amount;
+      const decimal = `${amount < 0n ? '-' : ''}${absolute / 100n}.${String(absolute % 100n).padStart(2, '0')}`;
+      return normalizeEntry(decimal, field) ?? '';
+    }
+    const formula = item.formulas?.[field];
+    const constant = typeof formula === 'string' && /^=\s*(\d+(?:[.,]\d+)?)\s*$/.exec(formula.trim());
+    if (constant) return normalizeEntry(constant[1], field) ?? '';
+    const value = result.rows[row]?.[field];
+    return typeof value === 'number' && Number.isFinite(value) ? normalizeEntry(String(value), field) ?? '' : '';
+  }
+
+  function switchCellMode(item, field, base) {
+    closeModeMenu();
+    finishEditor(true);
+    const current = currentCell(item, field);
+    if (!current) return;
+    if (isBaseCell(item, field) === base) {
+      (current.cell.querySelector('input') || current.cell).focus();
+      return;
+    }
+    if (base) {
+      const value = valueForBaseCell(item, field, current.row);
+      setBaseCell(item, field, true);
+      setEntry(item, field, value);
+    } else {
+      item.formulas ||= {};
+      if (!item.formulas[field]?.trim()) {
+        const value = entriesByItem.get(item)?.[field]?.trim() || '';
+        if (field === 'amount') item.formulas[field] = `=D${current.row}*E${current.row}`;
+        else if (value) item.formulas[field] = `=${value.replace(',', '.')}`;
+        else delete item.formulas[field];
+      }
+      setBaseCell(item, field, false);
+      setEntry(item, field, '');
+    }
+    const replacement = numericCell(item, field, current.row);
+    current.cell.replaceWith(replacement);
+    updateCalculation();
+    const input = replacement.querySelector('input');
+    (input || replacement).focus();
+    input?.select();
+  }
+
+  function openModeMenu(cell, x, y) {
+    if (saving || !fields.includes(cell.dataset.runCell)) return;
+    const item = worksheet.get(Number(cell.dataset.runRow))?.item;
+    const field = cell.dataset.runCell;
+    if (!item) return;
+    finishEditor(true);
+    const current = currentCell(item, field);
+    if (!current) return;
+    closeModeMenu();
+    const element = document.createElement('div');
+    element.className = 'estimate-run-cell-menu';
+    element.dataset.runCellMenu = '';
+    element.setAttribute('role', 'menu');
+    element.setAttribute('aria-label', `Режим ячейки ${columns[field]}${current.row}`);
+    const base = isBaseCell(item, field);
+    const buttons = [
+      { base: true, mode: 'base', label: 'Базовая — ручной ввод' },
+      { base: false, mode: 'calculated', label: 'Расчётная — по формуле' },
+    ].map((action) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.runCellMode = action.mode;
+      button.setAttribute('role', 'menuitemradio');
+      button.setAttribute('aria-checked', String(base === action.base));
+      button.tabIndex = base === action.base ? 0 : -1;
+      button.textContent = action.label;
+      button.addEventListener('click', () => switchCellMode(item, field, action.base));
+      element.append(button);
+      return button;
+    });
+    element.addEventListener('keydown', (event) => {
+      const index = buttons.indexOf(document.activeElement);
+      let next;
+      if (event.key === 'ArrowDown') next = (index + 1) % buttons.length;
+      else if (event.key === 'ArrowUp') next = (index + buttons.length - 1) % buttons.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        buttons[index]?.click();
+        return;
+      } else if (event.key === 'Tab') {
+        closeModeMenu(true);
+        return;
+      }
+      if (next !== undefined) {
+        event.preventDefault();
+        buttons.forEach((button, position) => { button.tabIndex = position === next ? 0 : -1; });
+        buttons[next].focus();
+      }
+    });
+    modeMenu = { element, item, field };
+    document.body.append(element);
+    const bounds = element.getBoundingClientRect();
+    element.style.left = `${Math.max(8, Math.min(x, window.innerWidth - bounds.width - 8))}px`;
+    element.style.top = `${Math.max(8, Math.min(y, window.innerHeight - bounds.height - 8))}px`;
+    buttons[base ? 0 : 1].focus({ preventScroll: true });
   }
 
   function showCellError(cell, error) {
@@ -241,6 +370,7 @@
   }
 
   function renderSheet() {
+    closeModeMenu();
     for (const body of [...table.tBodies]) body.remove();
     let row = 1;
     template.stages.forEach((stage, stageIndex) => {
@@ -304,6 +434,7 @@
 
   function openEditor(cell) {
     if (saving || activeEditor?.cell === cell) return;
+    closeModeMenu();
     finishEditor(true);
     const item = worksheet.get(Number(cell.dataset.runRow))?.item;
     if (!item) return;
@@ -337,7 +468,7 @@
     for (const [row, { item }] of worksheet) {
       if (item === deletedItem) continue;
       for (const [field, formula] of Object.entries(item.formulas || {})) {
-        if (typeof formula !== 'string') continue;
+        if (isBaseCell(item, field) || typeof formula !== 'string') continue;
         for (const match of formula.matchAll(cellReference)) {
           const target = worksheet.get(Number(match[2]))?.item;
           if (!target) {
@@ -359,10 +490,15 @@
     const nextRows = new Map([...worksheet].map(([row, { item }]) => [item, row]));
     for (const { item } of worksheet.values()) {
       for (const [field, formula] of Object.entries(item.formulas || {})) {
-        if (typeof formula === 'string') item.formulas[field] = formula.replace(cellReference, (reference, letter, row) => {
+        if (typeof formula !== 'string') continue;
+        let deletedTarget = false;
+        const remapped = formula.replace(cellReference, (reference, letter, row) => {
           const target = previous.get(Number(row))?.item;
+          if (!target || !nextRows.has(target)) deletedTarget = true;
           return target && nextRows.has(target) ? letter.toUpperCase() + nextRows.get(target) : reference;
         });
+        if (isBaseCell(item, field) && deletedTarget) delete item.formulas[field];
+        else item.formulas[field] = remapped;
       }
     }
     renderSheet();
@@ -373,6 +509,7 @@
     const input = event.target;
     const item = worksheet.get(Number(input.dataset.runRow))?.item;
     if (!item) return;
+    if ((entriesByItem.get(item)?.[input.dataset.runEntry] || '') !== input.value.trim() && item.formulas) delete item.formulas[input.dataset.runEntry];
     setEntry(item, input.dataset.runEntry, input.value);
     updateCalculation();
   });
@@ -380,6 +517,7 @@
   form.addEventListener('change', (event) => {
     const select = event.target;
     if (saving || !select.matches('[data-run-catalog]')) return;
+    closeModeMenu();
     finishEditor(true);
     const row = select.closest('[data-run-item]');
     const position = worksheet.get(Number(row.dataset.runRow));
@@ -415,6 +553,13 @@
   });
 
   form.addEventListener('keydown', (event) => {
+    const cell = event.target.closest('[data-run-cell]');
+    if (cell && (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey))) {
+      event.preventDefault();
+      const bounds = cell.getBoundingClientRect();
+      openModeMenu(cell, bounds.left, bounds.bottom);
+      return;
+    }
     if (event.target.matches('[data-run-result]') && (event.key === 'Enter' || event.key === 'F2')) {
       event.preventDefault();
       openEditor(event.target);
@@ -423,6 +568,25 @@
       openEditor(event.target.closest('[data-run-cell]'));
     }
   });
+
+  form.addEventListener('contextmenu', (event) => {
+    const cell = event.target.closest('[data-run-cell]');
+    if (!cell || !fields.includes(cell.dataset.runCell)) return;
+    event.preventDefault();
+    openModeMenu(cell, event.clientX, event.clientY);
+  });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (modeMenu && !modeMenu.element.contains(event.target)) closeModeMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (modeMenu && event.key === 'Escape') {
+      event.preventDefault();
+      closeModeMenu(true);
+    }
+  });
+  window.addEventListener('scroll', () => closeModeMenu(), true);
+  window.addEventListener('resize', () => closeModeMenu());
 
   form.addEventListener('click', (event) => {
     const button = event.target.closest('button');
@@ -456,6 +620,7 @@
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (saving) return;
+    closeModeMenu();
     finishEditor(true);
     saveError.hidden = true;
     if (!form.reportValidity()) return;

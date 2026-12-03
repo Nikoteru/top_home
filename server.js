@@ -1,7 +1,6 @@
 require('dotenv').config();
 
 const express = require('express');
-const session = require('express-session');
 const helmet = require('helmet');
 const path = require('path');
 const crypto = require('crypto');
@@ -9,6 +8,8 @@ const crypto = require('crypto');
 const publicRoutes = require('./src/routes/public');
 const adminRoutes = require('./src/routes/admin');
 const database = require('./src/data/database');
+const { createSessionStore } = require('./src/data/sessionStore');
+const { createAdminSession, ADMIN_SESSION_TTL_MS } = require('./src/middleware/adminSession');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -41,19 +42,8 @@ if (!process.env.SESSION_SECRET) {
   );
 }
 
-app.use(
-  session({
-    secret: sessionSecret,
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      sameSite: 'lax', // базовая защита от CSRF: cookie не уйдёт при кросс-сайтовой отправке формы
-      secure: IS_PRODUCTION, // на проде (за HTTPS) cookie только по защищённому соединению
-      maxAge: 1000 * 60 * 60 * 8, // 8 часов
-    },
-  })
-);
+const sessionStore = createSessionStore({ ttlMs: ADMIN_SESSION_TTL_MS });
+app.use(createAdminSession({ store: sessionStore, secret: sessionSecret, isProduction: IS_PRODUCTION }));
 
 app.use('/', publicRoutes);
 app.use('/admin', adminRoutes);
@@ -71,7 +61,7 @@ app.use((err, req, res, next) => {
   res.status(500).send('Что-то пошло не так. Попробуйте ещё раз позже.');
 });
 
-database.assertReady().then(() => {
+database.assertReady().then(() => sessionStore.ensureReady()).then(() => {
   app.listen(PORT, BIND_HOST, () => {
     console.log(`Сайт запущен: http://localhost:${PORT}`);
     console.log(`Админка:      http://localhost:${PORT}/admin`);
