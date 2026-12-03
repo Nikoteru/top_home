@@ -16,7 +16,7 @@
             <div class="calc-project__body">
               <div>
                 <h3 id="calc-project-<%= house.id %>"><%= house.title %></h3>
-                <% if (house.area) { %><span class="calc-project__area"><%= house.area %></span><% } %>
+                <span class="calc-project__area"><%= house.area || 'Площадь уточняется' %></span>
               </div>
               <span class="calc-project__arrow" aria-hidden="true">↗</span>
             </div>

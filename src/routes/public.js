@@ -214,7 +214,14 @@ function pickerResults(content, query) {
     .filter((house) => !name || searchKey(String(house.title || '')).includes(name));
   if (sort !== 'default') {
     const direction = sort === 'area-asc' ? 1 : -1;
-    matches.sort((a, b) => direction * (projectArea(a.area) - projectArea(b.area)));
+    matches.sort((a, b) => {
+      const x = projectArea(a.area);
+      const y = projectArea(b.area);
+      if (x === null && y === null) return 0;
+      if (x === null) return 1;
+      if (y === null) return -1;
+      return direction * (x - y);
+    });
   }
   return { calc, filters, search, sort, matches, getHouseParameterFields };
 }

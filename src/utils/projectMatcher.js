@@ -31,11 +31,13 @@ function projectArea(value) {
 
 function matchProjects(houses, calculator, raw) {
   const filters = normalizeProjectFilters(calculator, raw);
+  const limits = getAreaLimits(calculator);
+  const unrestrictedArea = filters.areaMin === limits.min && filters.areaMax === limits.max;
   // Пустые группы (включая «Дополнительно») совсем не участвуют в подборе.
   const active = Object.entries(filters.selection).filter(([, ids]) => ids.length);
   return houses.filter((house) => {
     const area = projectArea(house.area);
-    if (area === null || area < filters.areaMin || area > filters.areaMax) return false;
+    if (area === null ? !unrestrictedArea : area < filters.areaMin || area > filters.areaMax) return false;
     const parameters = normalizeHouseParameters(calculator, house.parameters);
     // У проекта могут быть другие опции, но все выбранные должны присутствовать.
     return active.every(([id, ids]) => ids.every((option) => parameters[id].includes(option)));

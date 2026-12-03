@@ -7,7 +7,7 @@
   <div class="house-card__body">
     <h3><a href="<%= href %>" class="house-card__title-link"><%= house.title %></a></h3>
     <div class="house-card__meta">
-      <% if (house.area) { %><span><%= house.area %></span><% } %>
+      <span><%= house.area || 'Площадь уточняется' %></span>
       <% if (house.price) { %><strong><%= house.price %></strong><% } %>
     </div>
     <% if (showDescription && house.description) { %><p><%= house.description %></p><% } %>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <%- include('partials/head-meta', { titleText: (selectedMaterial ? selectedMaterial.title + ' — ' : '') + 'Все проекты' }) %>
-  <meta name="description" content="Каталог проектов современных одноэтажных домов: цены, площади, характеристики.">
+  <meta name="description" content="Каталог проектов домов: площади, планировки и характеристики.">
   <%- include('partials/public-styles') %>
 </head>
 <body>
@@ -21,7 +21,7 @@
         <p class="projects-count">
           <%= houses.length %>
           <%= (houses.length % 10 === 1 && houses.length % 100 !== 11) ? 'проект' : ([2,3,4].includes(houses.length % 10) && ![12,13,14].includes(houses.length % 100)) ? 'проекта' : 'проектов' %>
-          одноэтажных домов
+          домов
         </p>
       </div>
       <% if (content.houses.length > 1) { %>
