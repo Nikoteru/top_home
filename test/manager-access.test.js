@@ -131,14 +131,14 @@ function assertManagerHeader(html) {
   assert.ok(header);
   const nav = header.match(/<nav\b[^>]*class="admin-nav"[^>]*>[\s\S]*?<\/nav>/u)?.[0];
   assert.ok(nav);
-  assert.deepEqual([...nav.matchAll(/href="([^"]+)"/gu)].map((match) => match[1]), ['/admin/support-chat', '/admin/requests']);
+  assert.deepEqual([...nav.matchAll(/href="([^"]+)"/gu)].map((match) => match[1]), ['/admin/support-chat', '/admin/requests', '/admin/settings']);
   assert.match(header, /href="\/admin\/requests"[^>]*class="logo logo--admin"/u);
   assert.match(header, /action="\/admin\/logout"/u);
-  assert.doesNotMatch(header, /href="\/(?:"|admin\/(?:houses|home|portfolio|stages|contacts|calculator|estimates|estimate-runs|estimate-catalog|expenses|settings))/u);
+  assert.doesNotMatch(header, /href="\/(?:"|admin\/(?:houses|home|portfolio|stages|contacts|calculator|estimates|estimate-runs|estimate-catalog|expenses))/u);
   assert.doesNotMatch(header, /admin-nav-(?:site|projects|estimates)/u);
 }
 
-test('manager sees only enquiries and support chat, and root/login resolve directly to enquiries', async (t) => {
+test('manager sees enquiries, support chat and own settings, and root/login resolve directly to enquiries', async (t) => {
   const { request, calls, rendered } = await fixture(t);
   for (const url of ['/admin', '/admin/', '/admin/login']) {
     const response = await request(url);
@@ -224,7 +224,7 @@ test('manager login trusts verified credentials, rotates its session and discard
     assert.notEqual(cookie, oldCookie, 'Successful login regenerates the session');
     const identity = await (await request('/fixture-session', { headers: { Cookie: cookie } }, null)).json();
     assert.deepEqual(identity, { isAdmin: true, adminRole: 'manager', adminUsername: 'manager' });
-    const forbidden = await request('/admin/settings', { headers: { Cookie: cookie } }, null);
+    const forbidden = await request('/admin/houses', { headers: { Cookie: cookie } }, null);
     assert.equal(forbidden.status, 403);
     const allowed = await request('/admin/requests', { headers: { Cookie: cookie } }, null);
     assert.equal(allowed.status, 200, await allowed.text());
@@ -253,7 +253,7 @@ test('manager logout destroys the authenticated session; wrong credentials canno
 test('manager is rejected before any storage access on every other admin resource and HTTP method', async (t) => {
   const { request, calls, uploads } = await fixture(t);
   const resources = [
-    '/settings', '/settings/credentials', '/houses', '/house', '/house/1', '/house/1/inclusions',
+    '/settings/credentials', '/houses', '/house', '/house/1', '/house/1/inclusions',
     '/house/1/estimate', '/house/1/presentation.zip', '/house/1/gallery', '/house/1/gallery/0/delete', '/house/1/delete',
     '/home', '/home/headings', '/home/design', '/hero', '/advantage/1', '/contacts',
     '/portfolio', '/portfolio/1', '/portfolio/1/photos', '/portfolio/1/photos/0/cover', '/portfolio/1/photos/0/delete', '/portfolio/1/delete',
@@ -282,8 +282,8 @@ test('case changes, encoded paths, trailing slashes and enquiry prefix lookalike
   const { request, calls } = await fixture(t);
   for (const url of [
     '/admin/SETTINGS', '/admin/Settings/', '/admin/HOUSES', '/ADMIN/HoUsEs/',
-    '/admin/settings/', '/admin/settings//', '/admin/%73ettings', '/admin/%65stimate-catalog/prices',
-    '/admin/estimate-catalog%2fprices', '/admin/%65xpenses/contracts/1/file', '/admin/requests/../settings',
+    '/admin/settings//', '/admin/%73ettings', '/admin/%65stimate-catalog/prices',
+    '/admin/estimate-catalog%2fprices', '/admin/%65xpenses/contracts/1/file',
     '/admin/requests%2f..%2fsettings', '/admin/requests/unknown', '/admin/requests/new/extra',
     '/admin/requests/export.xlsx/extra', '/admin/requests-anything', '/admin/requests/1/comment/extra',
   ]) {

@@ -21,7 +21,7 @@
   ];
   const serviceLinks = [
     { id: 'requests', path: '/admin/requests', label: 'Обращения', count: newRequestsCount },
-    ...(!requestsOnly ? [{ id: 'settings', path: '/admin/settings', label: 'Настройки' }] : []),
+    { id: 'settings', path: '/admin/settings', label: 'Настройки' },
   ];
   if (isSuperadmin) serviceLinks.unshift({ id: 'expenses', path: '/admin/expenses', label: 'Расходы' });
   if (typeof chatAllowed !== 'undefined' && chatAllowed) serviceLinks.unshift({ id: 'supportChat', path: '/admin/support-chat', label: 'Чат поддержки' });

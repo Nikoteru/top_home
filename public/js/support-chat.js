@@ -10,6 +10,8 @@
     open: false,
     ready: false,
     conversation: null,
+    nameRequired: true,
+    pendingName: '',
     csrfToken: '',
     messages: new Map(),
     latestSequence: 0,
@@ -18,6 +20,7 @@
     unreadCount: 0,
     hasOlder: false,
     sending: false,
+    sendRevision: 0,
     pendingMessage: null,
     polling: false,
     loadingOlder: false,
@@ -107,11 +110,7 @@
   messages.setAttribute('aria-relevant', 'additions');
   history.append(olderButton, empty, messages);
 
-  const form = element('form', 'support-chat__form');
-  const profile = element('details', 'support-chat__profile');
-  profile.append(element('summary', '', 'Добавить имя и контакт'));
-  const profileFields = element('div', 'support-chat__profile-fields');
-  function field(labelText, id, maxLength, autocomplete) {
+  function field(parent, labelText, id, maxLength, autocomplete) {
     const label = element('label', 'support-chat__field');
     label.append(element('span', '', labelText));
     const input = element('input');
@@ -121,11 +120,35 @@
     input.maxLength = maxLength;
     input.autocomplete = autocomplete;
     label.append(input);
-    profileFields.append(label);
+    parent.append(label);
     return input;
   }
-  const nameInput = field('Ваше имя (необязательно)', 'support-chat-name', 120, 'name');
-  const contactInput = field('Телефон или почта (необязательно)', 'support-chat-contact', 254, 'off');
+  const nameForm = element('form', 'support-chat__name-form');
+  nameForm.hidden = true;
+  nameForm.noValidate = true;
+  nameForm.setAttribute('aria-labelledby', 'support-chat-name-title');
+  const nameTitle = element('h3', 'support-chat__name-title', 'Как к вам обращаться?');
+  nameTitle.id = 'support-chat-name-title';
+  nameForm.append(nameTitle);
+  const nameInput = field(nameForm, 'Ваше имя', 'support-chat-name', 120, 'name');
+  nameInput.required = true;
+  nameInput.setAttribute('aria-describedby', 'support-chat-name-hint support-chat-name-error');
+  const nameHint = element('p', 'support-chat__name-hint', 'Представьтесь, чтобы начать общение с командой.');
+  nameHint.id = 'support-chat-name-hint';
+  const nameError = element('p', 'support-chat__name-error');
+  nameError.id = 'support-chat-name-error';
+  nameError.hidden = true;
+  nameError.setAttribute('role', 'alert');
+  const startButton = element('button', 'support-chat__start', 'Начать чат');
+  startButton.type = 'submit';
+  nameForm.append(nameHint, nameError, startButton);
+
+  const form = element('form', 'support-chat__form');
+  form.hidden = true;
+  const profile = element('details', 'support-chat__profile');
+  profile.append(element('summary', '', 'Добавить контакт'));
+  const profileFields = element('div', 'support-chat__profile-fields');
+  const contactInput = field(profileFields, 'Телефон или почта (необязательно)', 'support-chat-contact', 254, 'off');
   profile.append(profileFields);
 
   const messageLabel = element('label', 'support-chat__message-label', 'Ваше сообщение');
@@ -149,7 +172,7 @@
   sendStatus.setAttribute('role', 'status');
   sendStatus.hidden = true;
   form.append(profile, messageLabel, textarea, footer, sendStatus);
-  panel.append(header, notice, history, form);
+  panel.append(header, notice, history, nameForm, form);
   root.append(panel, launcher);
   document.body.append(root);
 
@@ -190,14 +213,50 @@
   }
 
   function updateForm() {
+    const needsName = state.nameRequired && !state.pendingName;
+    const composerHadFocus = form.contains(document.activeElement);
+    nameForm.hidden = !state.ready || !needsName;
+    form.hidden = !state.ready || needsName;
+    history.hidden = !state.ready || (needsName && !state.messages.size);
+    panel.classList.toggle('support-chat__panel--intro', state.ready && needsName && !state.messages.size);
     form.setAttribute('aria-busy', String(state.sending));
-    sendButton.disabled = state.sending;
+    sendButton.disabled = state.sending || !state.ready || needsName;
     sendButton.textContent = state.sending ? 'Отправляем…' : state.pendingMessage ? 'Повторить отправку' : 'Отправить';
     textarea.readOnly = Boolean(state.pendingMessage);
-    nameInput.readOnly = Boolean(state.pendingMessage);
+    textarea.disabled = !state.ready || needsName;
     contactInput.readOnly = Boolean(state.pendingMessage);
     profile.hidden = Boolean(state.conversation);
     hint.textContent = state.pendingMessage ? 'Текст сохранён для повтора' : 'До 4 000 символов';
+    if (needsName && composerHadFocus) focusComposer();
+  }
+
+  function focusComposer() {
+    if (!state.open || document.visibilityState === 'hidden') return;
+    if (!state.ready) panel.focus();
+    else if (state.nameRequired && !state.pendingName) nameInput.focus();
+    else textarea.focus();
+  }
+
+  function showNameError(text) {
+    nameError.textContent = text || '';
+    nameError.hidden = !text;
+    nameInput.setAttribute('aria-invalid', String(Boolean(text)));
+  }
+
+  function acceptName(event) {
+    event.preventDefault();
+    const name = nameInput.value.trim();
+    if (!name || name.length > 120 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(nameInput.value)) {
+      showNameError('Введите имя до 120 символов в одну строку.');
+      nameInput.focus();
+      return;
+    }
+    state.pendingName = name;
+    nameInput.value = name;
+    if (state.pendingMessage) state.pendingMessage.name = name;
+    showNameError('');
+    updateForm();
+    focusComposer();
   }
 
   function messageNode(message) {
@@ -253,6 +312,7 @@
     const conversation = data.conversation || null;
     const changedConversation = conversation && state.conversation && String(conversation.id) !== String(state.conversation.id);
     if (changedConversation || (!conversation && state.conversation && mode !== 'send')) {
+      state.pendingName = '';
       state.messages.clear();
       state.latestSequence = 0;
       state.pollSequence = 0;
@@ -264,6 +324,8 @@
     }
     if (conversation && !state.conversation && mode === 'poll') mode = 'initial';
     if (conversation || mode === 'initial') state.conversation = conversation;
+    if (typeof data.nameRequired === 'boolean') state.nameRequired = data.nameRequired;
+    else if (conversation && typeof conversation.visitorNameProvided === 'boolean') state.nameRequired = !conversation.visitorNameProvided;
     if (typeof data.csrfToken === 'string') state.csrfToken = data.csrfToken;
     if (mode === 'initial') {
       state.messages.clear();
@@ -336,6 +398,7 @@
       if (!response.ok) {
         const error = new Error(typeof data.error === 'string' ? data.error : 'Не удалось выполнить запрос.');
         error.status = response.status;
+        error.code = data.code;
         error.retryAfter = Number(data.retryAfter) || Number(response.headers.get('Retry-After')) || 0;
         throw error;
       }
@@ -377,11 +440,14 @@
     state.bootstrapController = controller;
     if (state.open) showNotice('Загружаем переписку…', false);
     state.bootstrapPromise = (async function () {
+      const revision = state.sendRevision;
       try {
         const data = await request('', { signal: controller.signal });
+        if (revision !== state.sendRevision) return true;
         state.ready = true;
         applyResponse(data, 'initial');
         showNotice('', false);
+        if (document.activeElement === panel || notice.contains(document.activeElement)) focusComposer();
         return true;
       } catch (error) {
         if (error.name !== 'AbortError' && state.open) {
@@ -405,10 +471,14 @@
     if (!state.conversation && !state.open) { schedulePoll(); return; }
     state.polling = true;
     let nextDelay;
+    const revision = state.sendRevision;
     const controller = readController();
     try {
       const initial = state.pollSequence === 0;
       const data = await request('/messages?after=' + state.pollSequence, { signal: controller.signal });
+      // A history snapshot taken before an acknowledged send may still describe
+      // an anonymous visitor. Refresh it without replacing the saved conversation.
+      if (revision !== state.sendRevision) { nextDelay = 0; return; }
       applyResponse(data, initial ? 'initial' : 'poll');
       showNotice('', false);
       if (data.hasMore && state.open) nextDelay = 0;
@@ -420,6 +490,7 @@
     } finally {
       state.polling = false;
       state.readControllers.delete(controller);
+      updateForm();
       schedulePoll(nextDelay);
     }
   }
@@ -430,11 +501,12 @@
     const throughSequence = state.pollSequence;
     if (!throughSequence || throughSequence <= state.readSequence) return;
     state.reading = true;
+    const revision = state.sendRevision;
     let acknowledged = false;
     try {
       const data = await request('/read', { body: { throughSequence: throughSequence, csrfToken: state.csrfToken } });
       state.readSequence = Math.max(state.readSequence, throughSequence);
-      if (data.conversation) {
+      if (data.conversation && revision === state.sendRevision) {
         state.conversation = data.conversation;
         updateReadState(data.conversation);
       } else if (Number(state.conversation.latestSequence) <= throughSequence) state.unreadCount = 0;
@@ -453,10 +525,12 @@
     state.loadingOlder = true;
     olderButton.disabled = true;
     olderButton.textContent = 'Загружаем…';
+    const revision = state.sendRevision;
     const controller = readController();
     try {
       const before = Math.min.apply(null, Array.from(state.messages.keys()));
       const data = await request('/messages?before=' + before, { signal: controller.signal });
+      if (revision !== state.sendRevision) return;
       applyResponse(data, 'older');
       showNotice('', false);
     } catch (error) {
@@ -495,17 +569,22 @@
         showSendStatus('Сообщение осталось в поле. Загрузите чат и повторите отправку.', true);
         return;
       }
+      if (state.nameRequired && !state.pendingName) {
+        showNameError('Введите имя, чтобы начать чат.');
+        updateForm();
+        focusComposer();
+        return;
+      }
       if (!state.pendingMessage) {
         state.pendingMessage = {
           body: textarea.value.trim(), clientMessageId: messageId()
         };
-        if (!state.conversation) {
-          state.pendingMessage.name = nameInput.value.trim();
-          state.pendingMessage.contact = contactInput.value.trim();
-        }
+        if (state.nameRequired) state.pendingMessage.name = state.pendingName;
+        if (!state.conversation) state.pendingMessage.contact = contactInput.value.trim();
         updateForm();
       }
       const data = await request('/messages', { body: Object.assign({}, state.pendingMessage, { csrfToken: state.csrfToken }) });
+      state.sendRevision += 1;
       state.pendingMessage = null;
       textarea.value = '';
       applyResponse(data, 'send');
@@ -513,7 +592,15 @@
       if (state.open && document.visibilityState !== 'hidden' && panel.contains(document.activeElement)) textarea.focus();
       schedulePoll();
     } catch (error) {
-      if (error.status === 400 || error.status === 413 || error.status === 422) {
+      if (error.status === 422 && error.code === 'NAME_REQUIRED') {
+        state.sendRevision += 1;
+        state.nameRequired = true;
+        state.pendingName = '';
+        if (state.pendingMessage) delete state.pendingMessage.name;
+        showNameError(error.message || 'Введите имя, чтобы начать чат.');
+        updateForm();
+        focusComposer();
+      } else if (error.status === 400 || error.status === 413 || error.status === 422) {
         state.pendingMessage = null;
         showSendStatus(error.message || 'Проверьте сообщение и повторите отправку.', true);
       } else if (error.status === 429) {
@@ -521,7 +608,7 @@
         showSendStatus('Слишком много сообщений.' + delay + ' Текст сохранён в поле.', true);
       } else if (error.status === 403) {
         state.ready = false;
-        showSendStatus('Нужно обновить подключение к чату. Нажмите «Повторить отправку» — текст сохранён.', true);
+        showNotice('Нужно обновить подключение к чату. Повторите загрузку — текст сообщения сохранён.', true);
       } else {
         showSendStatus('Не удалось подтвердить отправку. Проверьте соединение и нажмите «Повторить отправку» — дубль не появится.', true);
       }
@@ -549,7 +636,7 @@
     panel.hidden = false;
     launcher.setAttribute('aria-expanded', 'true');
     updateUnread();
-    textarea.focus();
+    focusComposer();
     history.scrollTop = history.scrollHeight;
     if (!state.ready) await bootstrap();
     else { poll(); markRead(); }
@@ -560,6 +647,8 @@
   panel.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') { event.preventDefault(); close(); }
   });
+  nameForm.addEventListener('submit', acceptName);
+  nameInput.addEventListener('input', function () { showNameError(''); });
   form.addEventListener('submit', send);
   textarea.addEventListener('input', function () { if (!state.pendingMessage) showSendStatus('', false); });
   retryLoad.addEventListener('click', function () { if (state.ready && state.conversation) poll(); else bootstrap(); });
@@ -576,4 +665,5 @@
   });
   window.addEventListener('pagehide', stopReads);
   updateUnread();
+  updateForm();
 }());

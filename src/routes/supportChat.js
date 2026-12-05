@@ -4,9 +4,10 @@ const rateLimit = require('express-rate-limit');
 const asyncRoute = require('../middleware/asyncRoute');
 const { adminRole } = require('../middleware/adminAccess');
 const { createSupportChatIdentity, sameOrigin, equal } = require('../middleware/supportChatIdentity');
-const { resolveMaterialPriceActor: resolveActor } = require('../utils/materialPriceActor');
+const { resolveSupportChatActor: resolveActor } = require('../utils/resolveSupportChatActor');
 const branding = require('../data/branding');
 const defaultStore = require('../data/supportChatStore');
+const { normalizeChatVisitorName, hasNamedChatVisitor, SupportChatValidationError } = require('../utils/supportChat');
 
 const SUPPORT_ROLES = Object.freeze(['manager', 'superadmin']);
 const canUseSupportChat = (session) => SUPPORT_ROLES.includes(adminRole(session));
@@ -18,7 +19,7 @@ const sequence = (value) => {
 function conversationView(conversation, staff = false) {
   if (!conversation) return null;
   const keys = ['id', 'visitorName', 'visitorContact', 'status', 'createdAt', 'updatedAt', 'lastMessageAt',
-    'visitorReadSequence', 'staffReadSequence', 'visitorUnreadCount', 'latestSequence'];
+    'visitorReadSequence', 'staffReadSequence', 'visitorUnreadCount', 'latestSequence', 'visitorNameProvided'];
   if (staff) keys.push('staffUnreadCount', 'unreadCount', 'lastMessage');
   return Object.fromEntries(keys.filter((key) => conversation[key] !== undefined).map((key) => [key, conversation[key]]));
 }
@@ -32,13 +33,13 @@ function resultError(res, result) {
   return true;
 }
 async function thread(store, conversation, query, staff) {
-  if (!conversation) return { conversation: null, messages: [], hasOlder: false, hasMore: false, beforeSequence: null, latestSequence: 0 };
+  if (!conversation) return { conversation: null, nameRequired: true, messages: [], hasOlder: false, hasMore: false, beforeSequence: null, latestSequence: 0 };
   const after = query.after === undefined ? 0 : sequence(query.after);
   const before = query.before === undefined ? undefined : sequence(query.before);
   if (after === null || before === null || (after && before)) return { invalid: true };
   const page = await store.listMessages(conversation.id, { after, before, limit: 50 });
   const messages = page.messages.map(messageView);
-  return { conversation: conversationView(conversation, staff), messages,
+  return { conversation: conversationView(conversation, staff), nameRequired: !hasNamedChatVisitor(conversation), messages,
     hasOlder: !after && Boolean(page.hasMore), hasMore: Boolean(page.hasMore),
     beforeSequence: messages[0]?.sequence ?? null,
     latestSequence: messages.at(-1)?.sequence ?? after ?? 0 };
@@ -72,19 +73,29 @@ function createPublicSupportChatRouter({ store = defaultStore, secret, isProduct
   }));
   router.post('/messages', sameOrigin, identity.requireIdentity, identity.requireCsrf, ipLimiter, visitorLimiter, asyncRoute(async (req, res) => {
     const body = req.body || {};
-    const result = await store.sendVisitorMessage(req.chatIdentity.key, { body: body.body, visitorName: body.name,
+    const conversation = await store.getVisitorConversation(req.chatIdentity.key);
+    let name = body.name;
+    if (!hasNamedChatVisitor(conversation) || name !== undefined) {
+      try { name = normalizeChatVisitorName(name, { required: true }); }
+      catch (error) {
+        if (!(error instanceof SupportChatValidationError)) throw error;
+        return res.status(422).json({ error: 'Введите имя, чтобы начать общение в чате (до 120 символов).', code: 'NAME_REQUIRED' });
+      }
+    }
+    const result = await store.sendVisitorMessage(req.chatIdentity.key, { body: body.body, visitorName: name,
       visitorContact: body.contact, clientMessageId: body.clientMessageId });
     if (resultError(res, result)) return;
-    return res.status(201).json({ conversation: conversationView(result.conversation), message: messageView(result.message), csrfToken: identity.csrfToken(req.chatIdentity) });
+    return res.status(201).json({ conversation: conversationView(result.conversation), nameRequired: !hasNamedChatVisitor(result.conversation), message: messageView(result.message), csrfToken: identity.csrfToken(req.chatIdentity) });
   }));
   router.post('/read', sameOrigin, identity.requireIdentity, identity.requireCsrf, asyncRoute(async (req, res) => {
     const through = sequence(req.body?.throughSequence);
     if (through === null) return res.status(422).json({ error: 'Некорректная отметка прочтения.' });
     const conversation = await store.getVisitorConversation(req.chatIdentity.key);
-    if (!conversation) return res.json({ conversation: null });
+    if (!conversation) return res.json({ conversation: null, nameRequired: true });
     const result = await store.markVisitorRead(conversation.id, through);
     if (resultError(res, result)) return;
-    return res.json({ conversation: conversationView(await store.getVisitorConversation(req.chatIdentity.key)) });
+    const updated = await store.getVisitorConversation(req.chatIdentity.key);
+    return res.json({ conversation: conversationView(updated), nameRequired: !hasNamedChatVisitor(updated) });
   }));
   apiErrors(router);
   return router;

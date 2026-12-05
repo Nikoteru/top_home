@@ -18,10 +18,12 @@ function managerCanAccess(req) {
   path = path.slice('/admin'.length) || '/';
   if (['GET', 'HEAD'].includes(req.method)) {
     return /^\/(?:login\/?|requests(?:\/(?:new|export\.xlsx))?\/?)?$/u.test(path)
-      || /^\/support-chat(?:\/conversations(?:\/[^/]+\/messages)?)?\/?$/u.test(path);
+      || /^\/support-chat(?:\/conversations(?:\/[^/]+\/messages)?)?\/?$/u.test(path)
+      || /^\/settings\/?$/u.test(path);
   }
   if (req.method === 'POST') {
     return /^\/(?:login|logout|requests(?:\/[^/]+\/(?:status|comment|delete))?)\/?$/u.test(path)
+      || /^\/settings\/profile\/?$/u.test(path)
       || /^\/support-chat\/conversations\/[^/]+\/(?:messages|read|status)\/?$/u.test(path);
   }
   return false;

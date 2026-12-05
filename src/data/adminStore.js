@@ -6,6 +6,7 @@ const defaultDatabase = require('./database');
 
 const ROLES = Object.freeze(['admin', 'superadmin', 'manager']);
 const MAX_USERNAME_LENGTH = 120;
+const MAX_DISPLAY_NAME_LENGTH = 120;
 const MAX_PASSWORD_LENGTH = 1024;
 
 function hashPassword(password) {
@@ -37,7 +38,10 @@ function validNewPassword(password) {
 }
 
 function publicAccount(account) {
-  return account ? { username: account.username } : null;
+  if (!account) return null;
+  const result = { username: account.username };
+  if (typeof account.displayName === 'string') result.displayName = account.displayName;
+  return result;
 }
 
 function verifyAccount(account, username, password) {
@@ -131,6 +135,38 @@ function createAdminStore({ database = defaultDatabase, directory = __dirname } 
     return updated;
   }
 
+  function updateProfile(role, profile) {
+    role = normalizeRole(role);
+    if (!role) return { status: 404, error: 'Учетная запись не найдена.' };
+    if (!profile || typeof profile !== 'object' || Array.isArray(profile) || typeof profile.displayName !== 'string'
+      || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(profile.displayName)) {
+      return { status: 422, error: 'Укажите имя одной строкой длиной до 120 символов.' };
+    }
+    const displayName = profile.displayName.normalize('NFC').trim();
+    if (displayName.length > MAX_DISPLAY_NAME_LENGTH) return { status: 422, error: 'Имя должно содержать не более 120 символов.' };
+
+    function applyProfile(account) {
+      if (!account) return { status: 404, error: 'Учетная запись не найдена.' };
+      if (displayName) account.displayName = displayName;
+      else delete account.displayName;
+      return { username: account.username, displayName };
+    }
+
+    if (database.enabled) return database.transaction(async (client) => {
+      // Share the credentials lock order so neither operation overwrites a
+      // concurrent name or password change with an older account document.
+      const { rows } = await client.query('SELECT id, data FROM admin_accounts ORDER BY id FOR UPDATE');
+      const account = rows.find(({ id }) => id === role)?.data;
+      const result = applyProfile(account);
+      if (!result.status) await client.query('UPDATE admin_accounts SET data = $2::jsonb WHERE id = $1', [role, account]);
+      return result;
+    });
+    const accounts = readAccounts();
+    const result = applyProfile(fileAccount(accounts, role));
+    if (!result.status) saveAccounts(accounts);
+    return result;
+  }
+
   function managerConflict(accounts, username) {
     if (accounts.some(({ id }) => id === 'manager')) return { status: 409, error: 'Учётная запись менеджера уже существует.' };
     if (accounts.some(({ data }) => data?.username === username)) return { status: 409, error: 'Этот логин уже занят.' };
@@ -164,7 +200,7 @@ function createAdminStore({ database = defaultDatabase, directory = __dirname } 
     return { id: 'manager', username };
   }
 
-  return { getAdmin, verifyLogin, updateCredentials, getAdminAccountsForImport, createManagerAccount };
+  return { getAdmin, verifyLogin, updateCredentials, updateProfile, getAdminAccountsForImport, createManagerAccount };
 }
 
 module.exports = { ...createAdminStore(), createAdminStore };

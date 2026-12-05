@@ -17,7 +17,7 @@ const { getOfficeContacts, normalizeOfficeContacts, OfficeContactsValidationErro
 const { getLeads, addLead, updateLeadStatus, updateLeadComment, deleteLead } = require('../data/leadsStore');
 const { normalizeManualRequest, manualRequestDraft, ManualRequestValidationError } = require('../utils/manualRequest');
 const { resolveMaterialPriceActor: resolveRequestAuthor } = require('../utils/materialPriceActor');
-const { getAdmin, verifyLogin, updateCredentials } = require('../data/adminStore');
+const { getAdmin, verifyLogin, updateCredentials, updateProfile } = require('../data/adminStore');
 const {
   getEstimates, saveEstimate, deleteEstimate, getEstimateRuns, saveEstimateRun, getEstimateUnits, saveEstimateUnit,
 } = require('../data/estimatesStore');
@@ -34,6 +34,7 @@ const { formatTotal } = require('../../public/js/estimate-totals');
 const { isBaseCell } = require('../../public/js/estimate-formulas');
 const { requireAuth } = require('../middleware/auth');
 const { ADMIN_ROLES, adminRole, adminLandingPath, restrictAdminAccess } = require('../middleware/adminAccess');
+const { sameOrigin, equal } = require('../middleware/supportChatIdentity');
 const { ICONS, DEFAULT_ICON } = require('../data/calcIcons');
 const { normalizeHouseParameters, getHouseParameterFields } = require('../utils/houseParameters');
 const { DEFAULT_PROJECT_COVER, projectMedia, portfolioMedia, stageGallery } = require('../utils/publicMedia');
@@ -625,14 +626,28 @@ router.get('/requests/export.xlsx', requireAuth, async (req, res, next) => {
 
 // ---- Настройки: смена логина и пароля администратора ----
 
-router.get('/settings', requireAuth, asyncRoute(async (req, res) => {
-  const admin = await getAdmin(req.session.adminRole);
-  res.render('admin/settings', {
+async function renderSettings(req, res, { status = 200, error = null, profileError = null, displayName } = {}) {
+  const admin = await getAdmin(adminRole(req.session));
+  if (!admin) return res.status(404).send('Учётная запись не найдена.');
+  if (!req.session.profileCsrfToken) req.session.profileCsrfToken = crypto.randomBytes(32).toString('base64url');
+  return res.status(status).render('admin/settings', {
     username: admin.username,
-    error: null,
-    saved: req.query.saved === '1',
+    displayName: displayName === undefined ? admin.displayName || '' : displayName,
+    profileCsrfToken: req.session.profileCsrfToken,
+    error, profileError,
+    saved: !error && !profileError && req.query.saved === '1',
+    profileSaved: !error && !profileError && req.query.profileSaved === '1',
     newRequestsCount: await countNewLeads(),
   });
+}
+router.get('/settings', requireAuth, asyncRoute(renderSettings));
+
+router.post('/settings/profile', requireAuth, sameOrigin, asyncRoute(async (req, res) => {
+  if (!equal(req.body?.csrfToken, req.session.profileCsrfToken)) return res.status(403).send('Обновите страницу настроек перед сохранением.');
+  const result = await updateProfile(adminRole(req.session), { displayName: req.body?.displayName });
+  if (result.status) return renderSettings(req, res, { status: result.status, profileError: result.error,
+    displayName: typeof req.body?.displayName === 'string' ? req.body.displayName : '' });
+  return res.redirect(303, '/admin/settings?profileSaved=1');
 }));
 
 router.post('/settings/credentials', requireAuth, asyncRoute(async (req, res) => {
@@ -641,12 +656,7 @@ router.post('/settings/credentials', requireAuth, asyncRoute(async (req, res) =>
   const admin = await getAdmin(role);
 
   async function fail(message) {
-    res.status(400).render('admin/settings', {
-      username: admin.username,
-      error: message,
-      saved: false,
-      newRequestsCount: await countNewLeads(),
-    });
+    return renderSettings(req, res, { status: 400, error: message });
   }
 
   if (await verifyLogin(admin.username, currentPassword) !== role) {

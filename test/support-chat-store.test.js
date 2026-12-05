@@ -17,13 +17,13 @@ function fileFixture(t) {
   });
   return { directory, store: createFileSupportChatStore(directory) };
 }
-function postgresFixture({ ready = true } = {}) {
-  const db = { state: { ready, conversations: [], messages: [], nextSequence: 1 }, queries: [], fail: false };
+function postgresFixture({ ready = true, nameColumn = ready } = {}) {
+  const db = { state: { ready, nameColumn, conversations: [], messages: [], nextSequence: 1 }, queries: [], fail: false };
   db.query = async (sql, params = []) => {
     const query = sql.replace(/\s+/gu, ' ').trim(); db.queries.push({ query, params: structuredClone(params) });
     if (query.startsWith('SET ') || query.startsWith('SELECT pg_advisory_xact_lock(')) return { rows: [] };
-    if (query.startsWith('SELECT to_regclass(')) return { rows: [{ ready: db.state.ready }] };
-    if (query.startsWith('-- Dedicated additive schema:')) { db.state.ready = true; return { rows: [] }; }
+    if (query.startsWith('SELECT to_regclass(')) return { rows: [{ ready: db.state.ready && (!query.includes('information_schema.columns') || db.state.nameColumn) }] };
+    if (query.startsWith('-- Dedicated additive schema:')) { db.state.ready = true; db.state.nameColumn = true; return { rows: [] }; }
     if (query.startsWith('SELECT (SELECT COUNT(*) FROM support_chat_conversations)')) return { rows: [{ conversations: String(db.state.conversations.length), messages: String(db.state.messages.length) }] };
     if (query.startsWith('SELECT c.*,')) {
       let conversations = db.state.conversations;
@@ -40,8 +40,8 @@ function postgresFixture({ ready = true } = {}) {
     if (query.startsWith('SELECT * FROM support_chat_conversations WHERE id =') || query.startsWith('SELECT id FROM support_chat_conversations WHERE id =')) return { rows: structuredClone(db.state.conversations.filter((c) => c.id === params[0])) };
     if (query.startsWith('INSERT INTO support_chat_conversations ')) {
       if (db.fail) throw new Error('injected write failure');
-      const now = new Date().toISOString(); const [id, visitor_key, visitor_name, visitor_contact] = params;
-      const row = { id, visitor_key, visitor_name, visitor_contact, created_at: now, updated_at: now, last_message_at: null, visitor_read_sequence: 0, staff_read_sequence: 0, status: 'open' };
+      const now = new Date().toISOString(); const [id, visitor_key, visitor_name, visitor_contact, visitor_name_provided] = params;
+      const row = { id, visitor_key, visitor_name, visitor_contact, visitor_name_provided, created_at: now, updated_at: now, last_message_at: null, visitor_read_sequence: 0, staff_read_sequence: 0, status: 'open' };
       db.state.conversations.push(row); return { rows: [structuredClone(row)] };
     }
     if (query.startsWith('INSERT INTO support_chat_messages ')) {
@@ -63,7 +63,7 @@ function postgresFixture({ ready = true } = {}) {
     if (query.startsWith('UPDATE support_chat_conversations SET ')) {
       if (db.fail) throw new Error('injected write failure');
       const row = db.state.conversations.find((c) => c.id === params[0]); if (!row) return { rows: [] };
-      if (query.includes('SET visitor_name =')) Object.assign(row, { visitor_name: params[1], visitor_contact: params[2], updated_at: params[3], last_message_at: params[3], status: 'open' });
+      if (query.includes('SET visitor_name =')) Object.assign(row, { visitor_name: params[1], visitor_contact: params[2], updated_at: params[3], last_message_at: params[3], status: 'open', visitor_name_provided: params[4] });
       else if (query.includes('SET status =')) Object.assign(row, { status: params[1], updated_at: new Date().toISOString() });
       else {
         const column = query.includes('SET visitor_read_sequence') ? 'visitor_read_sequence' : 'staff_read_sequence';
@@ -88,9 +88,11 @@ for (const backend of ['json', 'postgres']) {
     assert.notEqual(first.conversation.id, separate.conversation.id);
     assert.equal(first.message.body, 'Нужен дом\nВторой абзац'); assert.equal(first.message.senderType, 'visitor');
     assert.equal(first.message.senderId, first.conversation.id); assert.equal(first.message.senderName, 'Иван');
+    assert.equal(first.conversation.visitorNameProvided, true);
     assert.notEqual(first.message.createdAt, '1900-01-01'); assert.ok(first.message.createdAt.endsWith('Z'));
     assert.equal(first.message.sequence, 1); assert.equal(separate.message.sequence, 2);
     assert.equal(separate.conversation.visitorName, `Посетитель ${separate.conversation.id.slice(0, 6)}`);
+    assert.equal(separate.conversation.visitorNameProvided, false);
     const reply = await store.sendStaffMessage(first.conversation.id, { body: 'Здравствуйте!', senderName: 'forged' }, { actor });
     assert.equal(reply.message.senderName, 'Анна'); assert.equal(reply.message.senderId, 'manager');
     await store.sendVisitorMessage(key, { body: 'Спасибо', visitorName: 'Пётр' });
@@ -116,6 +118,44 @@ for (const backend of ['json', 'postgres']) {
     const otherStaff = await store.sendStaffMessage(first.conversation.id, { body: 'Другой сотрудник', clientMessageId }, { actor: { id: 'admin', role: 'admin', username: 'Мария' } });
     assert.notEqual(otherStaff.message.id, staff.message.id);
     assert.equal((await store.listMessages(first.conversation.id)).messages.length, 3);
+  });
+
+  test(`${backend}: supplied-name state persists independently of the generated label and sender snapshots`, async (t) => {
+    const { store, directory, db } = fixture(t);
+    const first = await store.sendVisitorMessage(key, { body: 'Без имени', visitorNameProvided: true });
+    const id = first.conversation.id; const generatedName = `Посетитель ${id.slice(0, 6)}`;
+    assert.equal(first.conversation.visitorNameProvided, false);
+    assert.equal((await store.sendVisitorMessage(key, { body: 'Снова без имени' })).conversation.visitorNameProvided, false);
+
+    const named = await store.sendVisitorMessage(key, { body: 'Имя совпадает с подписью', visitorName: generatedName, visitorNameProvided: false });
+    assert.equal(named.conversation.visitorName, generatedName); assert.equal(named.conversation.visitorNameProvided, true);
+    assert.equal((await store.sendVisitorMessage(key, { body: 'Имя сохранено', visitorContact: 'mail@example.test' })).conversation.visitorNameProvided, true);
+    const reply = await store.sendStaffMessage(id, { body: 'Ответ', visitorName: '' }, { actor });
+    assert.equal(reply.conversation.visitorNameProvided, true);
+    const reloaded = directory ? createFileSupportChatStore(directory) : store;
+    assert.equal((await reloaded.getVisitorConversation(key)).visitorNameProvided, true);
+    const persisted = directory ? JSON.parse(fs.readFileSync(path.join(directory, 'support-chat.json'), 'utf8')).conversations[0] : db.state.conversations[0];
+    assert.equal(directory ? persisted.visitorNameProvided : persisted.visitor_name_provided, true);
+
+    const cleared = await store.sendVisitorMessage(key, { body: 'Имя удалено', visitorName: '   ' });
+    assert.equal(cleared.conversation.visitorName, generatedName); assert.equal(cleared.conversation.visitorNameProvided, false);
+    assert.equal(cleared.conversation.createdAt, first.conversation.createdAt);
+    assert.equal((await store.sendVisitorMessage(key, { body: 'После очистки' })).conversation.visitorNameProvided, false);
+    assert.deepEqual((await store.listMessages(id)).messages.slice(0, 3).map((message) => message.senderName), [generatedName, generatedName, generatedName]);
+    assert.equal((await store.getConversation(id)).visitorNameProvided, false);
+    assert.equal((await store.listConversations())[0].visitorNameProvided, false);
+  });
+
+  test(`${backend}: duplicate sends preserve the current name requirement without applying a retried profile`, async (t) => {
+    const { store } = fixture(t); const anonymousId = randomUUID(); const namedId = randomUUID();
+    const anonymous = await store.sendVisitorMessage(key, { body: 'Старое сообщение', clientMessageId: anonymousId });
+    assert.deepEqual(await store.sendVisitorMessage(key, { body: 'Повтор', visitorName: 'Иван', clientMessageId: anonymousId }), anonymous);
+    const named = await store.sendVisitorMessage(key, { body: 'Новое сообщение', visitorName: 'Иван', clientMessageId: namedId });
+    assert.deepEqual(await store.sendVisitorMessage(key, { body: 'Повтор', visitorName: '', clientMessageId: namedId }), named);
+    const olderRetry = await store.sendVisitorMessage(key, { body: 'Повтор старого', visitorName: '', clientMessageId: anonymousId });
+    assert.deepEqual(olderRetry.message, anonymous.message);
+    assert.equal(olderRetry.conversation.visitorName, 'Иван'); assert.equal(olderRetry.conversation.visitorNameProvided, true);
+    assert.equal((await store.listMessages(named.conversation.id)).messages.length, 2);
   });
 
   test(`${backend}: read cursors are bounded to their conversation, monotonic and count opposite-side unread messages`, async (t) => {
@@ -185,6 +225,34 @@ test('file reads and schema previews create nothing; lease prevents overlapping 
   assert.equal((await store.listMessages(first.conversation.id)).messages.length, 1);
 });
 
+test('legacy file conversations derive supplied-name state and retain timestamps and historical names', async (t) => {
+  const { directory, store } = fileFixture(t); const namedId = randomUUID(); const anonymousId = randomUUID();
+  const createdAt = '2024-01-02T03:04:05.000Z'; const generatedName = `Посетитель ${anonymousId.slice(0, 6)}`;
+  const conversation = (id, visitorKey, visitorName) => ({ id, visitorKey, visitorName, visitorContact: '', createdAt,
+    updatedAt: createdAt, lastMessageAt: createdAt, visitorReadSequence: 0, staffReadSequence: 0, status: 'open' });
+  const message = (id, sequence, senderName) => ({ id: randomUUID(), conversationId: id, sequence, body: 'Сохранённое сообщение',
+    senderType: 'visitor', senderId: id, senderName, createdAt });
+  const ledger = { version: 1, nextSequence: 3,
+    conversations: [conversation(namedId, key, 'Иван'), conversation(anonymousId, otherKey, generatedName)],
+    messages: [message(namedId, 1, 'Предыдущее имя'), message(anonymousId, 2, generatedName)] };
+  const target = path.join(directory, 'support-chat.json'); fs.writeFileSync(target, JSON.stringify(ledger));
+  const before = fs.readFileSync(target, 'utf8');
+  assert.equal((await store.getVisitorConversation(key)).visitorNameProvided, true);
+  assert.equal((await store.getConversation(anonymousId)).visitorNameProvided, false);
+  assert.deepEqual((await store.listConversations()).map((entry) => [entry.id, entry.visitorNameProvided]).sort(), [[namedId, true], [anonymousId, false]].sort());
+  assert.equal(fs.readFileSync(target, 'utf8'), before);
+
+  const named = await store.sendVisitorMessage(key, { body: 'Существующее имя' });
+  assert.equal(named.conversation.visitorName, 'Иван'); assert.equal(named.conversation.visitorNameProvided, true);
+  const identified = await store.sendVisitorMessage(otherKey, { body: 'Теперь с именем', visitorName: 'Мария' });
+  assert.equal(identified.conversation.visitorNameProvided, true);
+  for (const id of [namedId, anonymousId]) assert.equal((await store.getConversation(id)).createdAt, createdAt);
+  assert.deepEqual((await store.listMessages(namedId)).messages[0], ledger.messages[0]);
+  assert.deepEqual((await store.listMessages(anonymousId)).messages[0], ledger.messages[1]);
+  const saved = JSON.parse(fs.readFileSync(target, 'utf8'));
+  assert.equal(saved.conversations.find((entry) => entry.id === anonymousId).visitorNameProvided, true);
+});
+
 test('file inbox filters metadata and last text and reports unread counts', async (t) => {
   const { store } = fileFixture(t);
   const first = await store.sendVisitorMessage(key, { body: 'Кирпичный дом', visitorName: 'Иван', visitorContact: 'mail@example.test' });
@@ -207,6 +275,20 @@ test('Postgres reads remain empty before explicit schema migration, and writes r
   assert.equal(db.queries.some(({ query }) => /^(?:CREATE|ALTER|INSERT|UPDATE|DELETE)/u.test(query)), false);
   await store.ensureChatSchema(); assert.equal((await store.getChatSchemaStatus()).ready, true);
   assert.equal((await store.sendVisitorMessage(key, { body: 'Схема готова' })).message.sequence, 1);
+});
+
+test('Postgres requires the supplied-name schema upgrade before writes', async () => {
+  const { store, db } = postgresFixture({ ready: true, nameColumn: false });
+  assert.equal((await store.getChatSchemaStatus()).ready, false);
+  assert.equal((await store.sendVisitorMessage(key, { body: 'Ожидает миграции', visitorName: 'Иван' })).status, 422);
+  assert.equal(db.state.conversations.length, 0); assert.equal(db.state.messages.length, 0);
+  assert.ok(db.queries.some(({ query }) => query.includes("column_name = 'visitor_name_provided'")));
+  await store.ensureChatSchema();
+  assert.equal((await store.sendVisitorMessage(key, { body: 'После миграции', visitorName: 'Иван' })).conversation.visitorNameProvided, true);
+  const schema = fs.readFileSync(path.join(__dirname, '../src/data/support-chat-schema.sql'), 'utf8');
+  assert.match(schema, /ADD COLUMN IF NOT EXISTS visitor_name_provided boolean NOT NULL DEFAULT false/u);
+  assert.match(schema, /UPDATE support_chat_conversations SET visitor_name_provided = true\s+WHERE visitor_name_provided = false AND visitor_name <> 'Посетитель ' \|\| left\(id::text, 6\)/u);
+  assert.doesNotMatch(schema, /UPDATE\s+support_chat_messages/iu);
 });
 
 test('Postgres transaction failure rolls back conversation creation; per-dialogue locks and scoped uniqueness are present', async () => {

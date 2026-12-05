@@ -92,9 +92,113 @@ for (const backend of ['json', 'postgres']) {
     for (const role of ['owner', '', null, {}, ['admin']]) {
       assert.equal(await store.getAdmin(role), null);
       assert.equal(await store.updateCredentials(role, { username: 'replacement', password: 'replacement-pass', currentPassword: passwords.admin }), false);
+      assert.equal((await store.updateProfile(role, { displayName: 'Replacement' })).status, 404);
     }
     assert.deepEqual(snapshot(), before);
     if (backend === 'postgres') assert.equal(database.queries.length, 0);
+  });
+
+  test(`${backend}: each profile changes only its own display name and preserves credentials and other accounts`, async (t) => {
+    const data = fixture(t, backend);
+    for (const role of roles) {
+      const before = data.snapshot();
+      const displayName = `Сотрудник ${role} é`;
+      assert.deepEqual(await data.store.updateProfile(role, {
+        displayName: `  Сотрудник ${role} e\u0301  `,
+        username: 'attempted-login-change', passwordHash: 'attempted-hash-change', password: 'attempted-password-change',
+        role: roles.find((candidate) => candidate !== role), createdBy: 'attempted-metadata-change', manager: { username: 'replacement' },
+      }), { username: accountData[role].username, displayName });
+      const after = data.snapshot();
+      assert.deepEqual(after, before.map((entry) => entry.id === role ? { ...entry, data: { ...entry.data, displayName } } : entry));
+      assert.deepEqual(await data.create().getAdmin(role), { username: accountData[role].username, displayName });
+      assert.equal(await data.store.verifyLogin(accountData[role].username, passwords[role]), role);
+      assert.equal(await data.store.verifyLogin(displayName, passwords[role]), null);
+    }
+    if (backend === 'postgres') {
+      assert.equal(data.database.queries.filter(({ sql }) => sql.includes('FOR UPDATE')).length, roles.length);
+      assert.ok(data.database.queries.filter(({ sql }) => sql.includes('FOR UPDATE'))
+        .every(({ sql }) => sql === 'SELECT id, data FROM admin_accounts ORDER BY id FOR UPDATE'));
+    }
+  });
+
+  test(`${backend}: matching display names are allowed across accounts and do not change authentication`, async (t) => {
+    const { store, snapshot } = fixture(t, backend);
+    for (const role of roles) {
+      assert.deepEqual(await store.updateProfile(role, { displayName: accountData.admin.username }), {
+        username: accountData[role].username, displayName: accountData.admin.username,
+      });
+    }
+    assert.ok(snapshot().every(({ data }) => data.displayName === accountData.admin.username));
+    for (const role of roles) assert.equal(await store.verifyLogin(accountData[role].username, passwords[role]), role);
+    assert.equal(await store.verifyLogin(accountData.admin.username, passwords.manager), null);
+  });
+
+  test(`${backend}: clearing a display name restores the legacy public account shape`, async (t) => {
+    const { store, snapshot } = fixture(t, backend);
+    const before = snapshot();
+    for (const role of roles) {
+      await store.updateProfile(role, { displayName: 'Имя сотрудника' });
+      assert.deepEqual(await store.updateProfile(role, { displayName: role === 'admin' ? '' : '   ' }), {
+        username: accountData[role].username, displayName: '',
+      });
+      assert.deepEqual(await store.getAdmin(role), { username: accountData[role].username });
+    }
+    assert.deepEqual(snapshot(), before);
+    assert.deepEqual(await store.updateProfile(undefined, { displayName: 'Legacy admin' }), {
+      username: accountData.admin.username, displayName: 'Legacy admin',
+    });
+    assert.deepEqual(await store.getAdmin(), { username: accountData.admin.username, displayName: 'Legacy admin' });
+  });
+
+  test(`${backend}: invalid profile values never write or expose account secrets`, async (t) => {
+    const { store, snapshot, database } = fixture(t, backend);
+    const before = snapshot();
+    const invalidProfiles = [undefined, null, false, 'name', [], {}, { displayName: undefined }, { displayName: null },
+      { displayName: 123 }, { displayName: false }, { displayName: {} }, { displayName: ['name'] }, { displayName: 'x'.repeat(121) }];
+    const controls = Array.from({ length: 32 }, (_, index) => index)
+      .concat(Array.from({ length: 33 }, (_, index) => 0x7f + index), [0x2028, 0x2029]);
+    for (const codePoint of controls) invalidProfiles.push({ displayName: `Name${String.fromCodePoint(codePoint)}` });
+    for (const profile of invalidProfiles) {
+      const result = await store.updateProfile('manager', profile);
+      assert.equal(result.status, 422);
+      assert.equal(typeof result.error, 'string');
+      assert.deepEqual(Object.keys(result).sort(), ['error', 'status']);
+    }
+    assert.deepEqual(snapshot(), before);
+    if (backend === 'postgres') assert.equal(database.queries.length, 0);
+    const displayName = 'é'.repeat(120);
+    assert.deepEqual(await store.updateProfile('manager', { displayName: ` ${'e\u0301'.repeat(120)} ` }), {
+      username: accountData.manager.username, displayName,
+    });
+  });
+
+  test(`${backend}: a missing account cannot be created through profile changes`, async (t) => {
+    const { store, snapshot } = fixture(t, backend, { manager: false });
+    const before = snapshot();
+    assert.equal((await store.updateProfile('manager', { displayName: 'New manager' })).status, 404);
+    assert.equal(await store.getAdmin('manager'), null);
+    assert.deepEqual(snapshot(), before);
+  });
+
+  test(`${backend}: concurrent profile and credential changes preserve both updates`, async (t) => {
+    const data = fixture(t, backend);
+    const before = data.snapshot();
+    for (const role of roles) {
+      const displayName = `Сотрудник ${role}`;
+      const renamed = `${role}-new-login`;
+      const nextPassword = `${role}-new-password`;
+      const profile = () => data.store.updateProfile(role, { displayName });
+      const credentials = () => data.store.updateCredentials(role, { username: renamed, password: nextPassword, currentPassword: passwords[role] });
+      // Exercise both request orders; each must start from the current row data.
+      const results = await Promise.all(role === 'superadmin' ? [credentials(), profile()] : [profile(), credentials()]);
+      assert.ok(results.includes(true));
+      assert.equal(results.find((result) => result !== true).displayName, displayName);
+      assert.deepEqual(await data.create().getAdmin(role), { username: renamed, displayName });
+      assert.equal(await data.store.verifyLogin(renamed, nextPassword), role);
+      assert.equal(await data.store.verifyLogin(accountData[role].username, passwords[role]), null);
+      assert.equal(data.snapshot().find(({ id }) => id === role).data.createdBy,
+        before.find(({ id }) => id === role).data.createdBy);
+    }
   });
 
   test(`${backend}: renames reject both other usernames for every role and preserve all account data`, async (t) => {

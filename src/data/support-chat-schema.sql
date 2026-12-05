@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS support_chat_conversations (
   id uuid PRIMARY KEY,
   visitor_key text NOT NULL UNIQUE CHECK (visitor_key ~ '^[0-9a-f]{64}$'),
   visitor_name text NOT NULL CHECK (length(btrim(visitor_name)) BETWEEN 1 AND 120),
+  visitor_name_provided boolean NOT NULL DEFAULT false,
   visitor_contact text NOT NULL DEFAULT '' CHECK (length(visitor_contact) <= 254),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -11,6 +12,10 @@ CREATE TABLE IF NOT EXISTS support_chat_conversations (
   staff_read_sequence bigint NOT NULL DEFAULT 0 CHECK (staff_read_sequence BETWEEN 0 AND 9007199254740991),
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed'))
 );
+ALTER TABLE support_chat_conversations ADD COLUMN IF NOT EXISTS visitor_name_provided boolean NOT NULL DEFAULT false;
+-- Recognize names supplied before this flag existed without changing message snapshots.
+UPDATE support_chat_conversations SET visitor_name_provided = true
+  WHERE visitor_name_provided = false AND visitor_name <> 'Посетитель ' || left(id::text, 6);
 CREATE INDEX IF NOT EXISTS support_chat_conversations_activity_idx ON support_chat_conversations (last_message_at DESC, id);
 CREATE INDEX IF NOT EXISTS support_chat_conversations_status_activity_idx ON support_chat_conversations (status, last_message_at DESC, id);
 

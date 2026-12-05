@@ -3,7 +3,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const database = require('./database');
 const { SupportChatValidationError, normalizeChatMessage, normalizeChatActor, normalizeVisitorKey, normalizeChatId,
-  normalizeSequence, normalizeMessagePage, normalizeConversationFilters } = require('../utils/supportChat');
+  normalizeSequence, normalizeMessagePage, normalizeConversationFilters, hasNamedChatVisitor } = require('../utils/supportChat');
 
 const empty = () => ({ version: 1, nextSequence: 1, conversations: [], messages: [] });
 const failure = (status, error) => ({ status, error });
@@ -72,7 +72,8 @@ function conversationView(conversation, messages) {
   const lastMessage = ownMessages.reduce((last, message) => !last || message.sequence > last.sequence ? message : last, null);
   const staffUnreadCount = ownMessages.filter((message) => message.senderType === 'visitor' && message.sequence > conversation.staffReadSequence).length;
   const visitorUnreadCount = ownMessages.filter((message) => message.senderType === 'staff' && message.sequence > conversation.visitorReadSequence).length;
-  return structuredClone({ ...conversation, lastMessage, latestSequence: lastMessage?.sequence || 0, staffUnreadCount, visitorUnreadCount, unreadCount: staffUnreadCount });
+  return structuredClone({ ...conversation, visitorNameProvided: hasNamedChatVisitor(conversation), lastMessage,
+    latestSequence: lastMessage?.sequence || 0, staffUnreadCount, visitorUnreadCount, unreadCount: staffUnreadCount });
 }
 function messagePage(messages, { after, before, limit }) {
   const candidates = messages.filter((message) => (!after || message.sequence > after) && (!before || message.sequence < before)).sort((a, b) => a.sequence - b.sequence);
@@ -97,12 +98,15 @@ function createFileSupportChatStore(directory) {
         const time = new Date().toISOString();
         if (!conversation) {
           const id = randomUUID();
-          conversation = { id, visitorKey, visitorName: input.visitorName || visitorLabel(id), visitorContact: input.visitorContact || '',
+          conversation = { id, visitorKey, visitorName: input.visitorName || visitorLabel(id), visitorNameProvided: Boolean(input.visitorName), visitorContact: input.visitorContact || '',
             createdAt: time, updatedAt: time, lastMessageAt: time, visitorReadSequence: 0, staffReadSequence: 0, status: 'open' };
           ledger.conversations.push(conversation);
         }
         if (!actor) {
-          if (input.visitorName !== undefined) conversation.visitorName = input.visitorName || visitorLabel(conversation.id);
+          if (input.visitorName !== undefined) {
+            conversation.visitorName = input.visitorName || visitorLabel(conversation.id);
+            conversation.visitorNameProvided = Boolean(input.visitorName);
+          }
           if (input.visitorContact !== undefined) conversation.visitorContact = input.visitorContact;
         }
         const message = { id: randomUUID(), conversationId: conversation.id, sequence: ledger.nextSequence++, body: input.body,
@@ -160,7 +164,8 @@ function conversationFromRow(row) {
   if (!row) return null;
   const lastMessage = row.last_message ? messageFromRow(row.last_message) : null;
   const staffUnreadCount = safeNumber(row.staff_unread_count || 0); const visitorUnreadCount = safeNumber(row.visitor_unread_count || 0);
-  return { id: row.id, visitorKey: row.visitor_key, visitorName: row.visitor_name, visitorContact: row.visitor_contact,
+  return { id: row.id, visitorKey: row.visitor_key, visitorName: row.visitor_name,
+    visitorNameProvided: hasNamedChatVisitor({ id: row.id, visitorName: row.visitor_name, visitorNameProvided: row.visitor_name_provided }), visitorContact: row.visitor_contact,
     createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
     lastMessageAt: row.last_message_at ? new Date(row.last_message_at).toISOString() : null,
     visitorReadSequence: safeNumber(row.visitor_read_sequence), staffReadSequence: safeNumber(row.staff_read_sequence), status: row.status,
@@ -172,7 +177,10 @@ const conversationSelect = `SELECT c.*, row_to_json(last_message) AS last_messag
   FROM support_chat_conversations c LEFT JOIN LATERAL
   (SELECT * FROM support_chat_messages m WHERE m.conversation_id = c.id ORDER BY m.sequence DESC LIMIT 1) last_message ON true`;
 function createPostgresSupportChatStore(db) {
-  const ready = async (client = db) => Boolean((await client.query("SELECT to_regclass('top_home.support_chat_conversations') IS NOT NULL AND to_regclass('top_home.support_chat_messages') IS NOT NULL AS ready")).rows[0].ready);
+  const ready = async (client = db) => Boolean((await client.query(`SELECT to_regclass('top_home.support_chat_conversations') IS NOT NULL
+    AND to_regclass('top_home.support_chat_messages') IS NOT NULL
+    AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'top_home'
+      AND table_name = 'support_chat_conversations' AND column_name = 'visitor_name_provided') AS ready`)).rows[0].ready);
   const get = async (client, id) => conversationFromRow((await client.query(`${conversationSelect} WHERE c.id = $1`, [id])).rows[0]);
   function mutate(work) {
     return mutation(async () => {
@@ -202,8 +210,8 @@ function createPostgresSupportChatStore(db) {
           row = (await client.query('SELECT * FROM support_chat_conversations WHERE visitor_key = $1 FOR UPDATE', [visitorKey])).rows[0];
           if (!row) {
             const id = randomUUID();
-            row = (await client.query(`INSERT INTO support_chat_conversations (id, visitor_key, visitor_name, visitor_contact)
-              VALUES ($1, $2, $3, $4) RETURNING *`, [id, visitorKey, input.visitorName || visitorLabel(id), input.visitorContact || ''])).rows[0];
+            row = (await client.query(`INSERT INTO support_chat_conversations (id, visitor_key, visitor_name, visitor_contact, visitor_name_provided)
+              VALUES ($1, $2, $3, $4, $5) RETURNING *`, [id, visitorKey, input.visitorName || visitorLabel(id), input.visitorContact || '', Boolean(input.visitorName)])).rows[0];
           }
         } else row = (await client.query('SELECT * FROM support_chat_conversations WHERE id = $1 FOR UPDATE', [id])).rows[0];
         if (!row) return missing();
@@ -214,12 +222,14 @@ function createPostgresSupportChatStore(db) {
           if (previous) return { conversation: await get(client, row.id), message: messageFromRow(previous) };
         }
         const name = !actor && input.visitorName !== undefined ? input.visitorName || visitorLabel(row.id) : row.visitor_name;
+        const nameProvided = !actor && input.visitorName !== undefined ? Boolean(input.visitorName)
+          : hasNamedChatVisitor({ id: row.id, visitorName: row.visitor_name, visitorNameProvided: row.visitor_name_provided });
         const contact = !actor && input.visitorContact !== undefined ? input.visitorContact : row.visitor_contact;
         const saved = (await client.query(`INSERT INTO support_chat_messages
           (id, conversation_id, body, sender_type, sender_id, sender_name, client_message_id)
           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`, [randomUUID(), row.id, input.body, senderType, senderId, actor?.username || name, input.clientMessageId || null])).rows[0];
         await client.query(`UPDATE support_chat_conversations SET visitor_name = $2, visitor_contact = $3,
-          updated_at = $4, last_message_at = $4, status = 'open' WHERE id = $1`, [row.id, name, contact, saved.created_at]);
+          updated_at = $4, last_message_at = $4, status = 'open', visitor_name_provided = $5 WHERE id = $1`, [row.id, name, contact, saved.created_at, nameProvided]);
         return { conversation: await get(client, row.id), message: messageFromRow(saved) };
       });
     });

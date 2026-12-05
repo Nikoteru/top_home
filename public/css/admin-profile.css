@@ -1,0 +1,15 @@
+.admin-settings-main .admin-upload-form,
+.admin-settings-main .admin-upload-form label,
+.admin-settings-main .admin-upload-form input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-settings-main .admin-form-actions {
+  flex-wrap: wrap;
+}
+
+.admin-profile-hint {
+  margin: 0;
+  line-height: 1.5;
+}

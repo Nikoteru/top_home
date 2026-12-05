@@ -27,11 +27,19 @@ function normalizeChatMessage(values) {
   }
   return { body, visitorName, visitorContact, clientMessageId };
 }
+function normalizeChatVisitorName(value, { required = false } = {}) {
+  return normalizedText(value, 'Имя', { max: MAX_VISITOR_NAME_LENGTH, required });
+}
+function hasNamedChatVisitor(conversation) {
+  if (!conversation || typeof conversation.visitorName !== 'string' || !conversation.visitorName.trim()) return false;
+  if (typeof conversation.visitorNameProvided === 'boolean') return conversation.visitorNameProvided;
+  return conversation.visitorName !== `Посетитель ${String(conversation.id).slice(0, 6)}`;
+}
 function normalizeChatActor(actor) {
   if (!actor || typeof actor !== 'object' || !['admin', 'superadmin', 'manager'].includes(actor.role)) fail('Не указан сотрудник чата.');
   const id = normalizedText(actor.id === undefined ? actor.role : actor.id, 'Сотрудник', { max: 120, required: true });
   if (typeof actor.username !== 'string' || !actor.username.trim()) fail('Не указан логин сотрудника.');
-  const username = actor.username;
+  const username = typeof actor.displayName === 'string' && actor.displayName.trim() ? actor.displayName.trim() : actor.username;
   return { id, username, role: actor.role };
 }
 function normalizeVisitorKey(value) {
@@ -68,4 +76,4 @@ function normalizeConversationFilters(options = {}) {
 }
 module.exports = { MAX_MESSAGE_LENGTH, MAX_VISITOR_NAME_LENGTH, MAX_VISITOR_CONTACT_LENGTH, UUID_PATTERN,
   SupportChatValidationError, normalizeChatMessage, normalizeChatActor, normalizeVisitorKey, normalizeChatId,
-  normalizeSequence, normalizeMessagePage, normalizeConversationFilters };
+  normalizeSequence, normalizeMessagePage, normalizeConversationFilters, normalizeChatVisitorName, hasNamedChatVisitor };

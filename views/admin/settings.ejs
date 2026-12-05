@@ -5,18 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <%- include('../partials/head-meta', { titleText: 'Админка — настройки' }) %>
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/admin-profile.css">
 </head>
 <body class="admin-body">
   <%- include('../partials/admin-header', { active: 'settings', newRequestsCount }) %>
 
-  <main class="container admin-main">
+  <main class="container admin-main admin-settings-main">
+    <h2 class="admin-section-title" id="profile-heading">Ваше имя</h2>
+
+    <% if (profileSaved) { %>
+      <div class="alert alert-success" role="status">Имя для отображения сохранено.</div>
+    <% } %>
+    <% if (profileError) { %>
+      <div class="alert alert-error" id="profile-error" role="alert"><%= profileError %></div>
+    <% } %>
+
+    <section class="admin-card admin-card--settings" aria-labelledby="profile-heading">
+      <form method="POST" action="/admin/settings/profile" class="admin-upload-form">
+        <input type="hidden" name="csrfToken" value="<%= profileCsrfToken %>">
+        <label for="profile-display-name">Имя для отображения
+          <input type="text" id="profile-display-name" name="displayName" value="<%= displayName || '' %>" maxlength="120" autocomplete="name" aria-describedby="profile-name-hint<%= profileError ? ' profile-error' : '' %>"<% if (profileError) { %> aria-invalid="true"<% } %>>
+        </label>
+        <p class="field-hint admin-profile-hint" id="profile-name-hint">Это имя видно клиентам в чате. Если оставить поле пустым, будет отображаться ваш логин.</p>
+        <div class="admin-form-actions">
+          <button type="submit" class="btn btn-accent btn-small">Сохранить имя</button>
+        </div>
+      </form>
+    </section>
+
+    <% if (!isRequestsManager) { %>
     <h2 class="admin-section-title">Логин и пароль администратора</h2>
 
     <% if (saved) { %>
-      <div class="alert alert-success">Данные для входа обновлены.</div>
+      <div class="alert alert-success" role="status">Данные для входа обновлены.</div>
     <% } %>
     <% if (error) { %>
-      <div class="alert alert-error"><%= error %></div>
+      <div class="alert alert-error" role="alert"><%= error %></div>
     <% } %>
 
     <section class="admin-card admin-card--settings">
@@ -31,10 +55,10 @@
         <hr class="settings-divider">
 
         <label>Новый пароль <span class="field-hint">(оставьте пустым, если меняете только логин)</span>
-          <input type="password" name="newPassword" autocomplete="new-password" minlength="6">
+          <input type="password" name="newPassword" autocomplete="new-password" minlength="8">
         </label>
         <label>Повторите новый пароль
-          <input type="password" name="newPasswordConfirm" autocomplete="new-password" minlength="6">
+          <input type="password" name="newPasswordConfirm" autocomplete="new-password" minlength="8">
         </label>
 
         <hr class="settings-divider">
@@ -48,6 +72,7 @@
         </div>
       </form>
     </section>
+    <% } %>
   </main>
 </body>
 </html>
