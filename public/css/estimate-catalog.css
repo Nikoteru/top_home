@@ -59,6 +59,39 @@
 .estimate-catalog-archive-control { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); }
 .estimate-catalog-archive-control .field-hint { margin: 8px 0 0; }
 .estimate-catalog-editor .admin-form-actions { flex-wrap: wrap; }
+.estimate-price-observation { display: block; margin: 6px 0 0; color: var(--text-muted); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
+.estimate-price-observation a { display: block; }
+.estimate-catalog-main :is(.estimate-price-link, .estimate-price-observation a, .estimate-price-tracking a, .alert a) { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+.estimate-price-tracking { min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 14px; }
+.estimate-price-tracking legend { padding-inline: 5px; font-size: 15px; font-weight: 600; }
+.estimate-price-tracking p { margin: 0; }
+.estimate-catalog-editor:has(select[name="type"] option[value="work"]:checked) .estimate-price-tracking { display: none; }
+.estimate-prices-settings { max-width: 900px; }
+.estimate-prices-help { margin: 10px 0; color: var(--text-muted); font-size: 14px; }
+.estimate-prices-settings-form { margin-top: 20px; gap: 18px; }
+.estimate-prices-section { margin-top: 30px; }
+.estimate-prices-section > .estimate-catalog-section-title { margin-bottom: 14px; }
+.estimate-price-runs, .estimate-price-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.estimate-price-run, .estimate-price-check { min-width: 0; overflow-wrap: anywhere; }
+.estimate-price-check h3 { margin: 0; min-width: 0; font-size: 16px; }
+.estimate-price-status { display: inline-block; padding: 3px 9px; border-radius: 5px; background: var(--bg-soft); color: var(--text-muted); font-size: 12px; }
+.estimate-price-status[data-status="updated"], .estimate-price-status[data-status="completed"] { background: #e6f4ea; color: #1e7d32; }
+.estimate-price-status[data-status="error"], .estimate-price-status[data-status="failed"], .estimate-price-status[data-status="conflict"] { background: #fdecea; color: #b3261e; }
+.estimate-price-history-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.estimate-price-history-filters .admin-form-actions { grid-column: 1 / -1; flex-wrap: wrap; }
+.estimate-price-change { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.estimate-price-reason { font-size: 14px; }
+.estimate-price-sources { margin-top: 12px; }
+.estimate-price-sources summary { width: fit-content; max-width: 100%; cursor: pointer; font-size: 14px; font-weight: 600; }
+.estimate-price-sources ul { display: grid; gap: 10px; margin: 12px 0 0; padding-left: 20px; }
+.estimate-price-sources li > :is(a, span) { display: block; margin-top: 3px; }
+.estimate-material-history-name { max-width: 760px; overflow-wrap: anywhere; }
+.estimate-material-history-details { display: grid; gap: 12px; margin: 16px 0 0; font-size: 14px; }
+.estimate-material-history-details > div { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr); gap: 12px; }
+.estimate-material-history-details dt { color: var(--text-muted); }
+.estimate-material-history-details dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.estimate-material-history-details dd .field-hint { display: block; margin-top: 3px; }
+.estimate-material-history-pages { margin-top: 18px; }
 
 @media (max-width: 950px) {
   .estimate-catalog-filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -94,6 +127,8 @@
   .estimate-catalog-main { padding-inline: 16px; }
   .estimate-catalog-header .admin-section-title { font-size: 21px; }
   .estimate-catalog-filter-form { grid-template-columns: minmax(0, 1fr); }
+  .estimate-price-history-filters { grid-template-columns: minmax(0, 1fr); }
+  .estimate-material-history-details > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .estimate-catalog-counts > div { padding: 10px; }
   .estimate-catalog-counts dt { font-size: 12px; }
   .estimate-catalog-main .admin-card { padding: 16px; }

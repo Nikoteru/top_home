@@ -16,7 +16,11 @@
         <h1 class="admin-section-title"><%= entry.id ? 'Редактирование позиции' : 'Новая позиция' %></h1>
         <p class="estimate-catalog-intro">Работы и материалы</p>
       </div>
-      <a href="/admin/estimate-catalog" class="btn btn-outline btn-small">К справочнику</a>
+
+      <div class="estimate-catalog-actions">
+        <% if (entry.id && (entry.type === 'material' || (typeof hasPriceHistory !== 'undefined' && hasPriceHistory))) { %><a href="/admin/estimate-catalog/<%= encodeURIComponent(entry.id) %>/history" class="btn btn-outline btn-small">История цены</a><% } %>
+        <a href="/admin/estimate-catalog" class="btn btn-outline btn-small">К справочнику</a>
+      </div>
     </div>
 
     <% if (saved) { %>
@@ -59,6 +63,12 @@
         </label>
       </div>
 
+      <% if (typeof priceObservationDisplay !== 'undefined' && priceObservationDisplay) { %>
+        <p class="estimate-price-observation">Цена проверена: <%= priceObservationDisplay.time %> МСК.
+          <% if (priceObservationDisplay.source) { %><a href="<%= priceObservationDisplay.source.href %>" target="_blank" rel="noopener noreferrer"><%= priceObservationDisplay.source.label %></a><% } %>
+        </p>
+      <% } %>
+
       <label>Категория
         <input type="text" name="category" value="<%= entry.category %>" placeholder="Например, фундамент">
       </label>
@@ -66,6 +76,26 @@
       <label>Описание
         <textarea name="description" rows="4"><%= entry.description %></textarea>
       </label>
+
+      <% const tracking = entry.priceTracking || {}; %>
+      <fieldset class="estimate-price-tracking" data-price-tracking>
+        <legend>Обновление цены материала</legend>
+        <input type="hidden" name="priceTrackingPresented" value="1">
+        <label class="admin-checkbox">
+          <input type="checkbox" name="priceTrackingEnabled" value="1"<%= entry.type === 'material' && tracking.enabled !== false ? ' checked' : '' %>>
+          Проверять цену автоматически
+        </label>
+        <p class="field-hint">Проверки по Московской области: 06:00, 10:00, 14:00 и 18:00 МСК. <a href="/admin/estimate-catalog/prices">Настройки и история</a></p>
+        <label>Точный товар для поиска
+          <input type="text" name="priceTrackingQuery" value="<%= tracking.query || '' %>" maxlength="500" placeholder="Марка, модель, размеры и упаковка">
+          <span class="field-hint">Необязательно. Если поле пустое, используется наименование позиции.</span>
+        </label>
+        <label>Ссылки на товар у поставщиков
+          <textarea name="priceTrackingSourceUrls" rows="4" spellcheck="false" placeholder="https://..."><%= Array.isArray(tracking.sourceUrls) ? tracking.sourceUrls.join('\n') : '' %></textarea>
+          <span class="field-hint">До 5 точных HTTPS-ссылок, по одной на строку. Укажите карточки нужного товара и упаковки на сайтах из настроек.</span>
+        </label>
+        <p class="field-hint">Цена за единицу позиции, в рублях с НДС, самовывоз. Доставка в цену не входит. Для работ автоматическое обновление не применяется.</p>
+      </fieldset>
 
       <div class="estimate-catalog-archive-control">
         <label class="admin-checkbox">

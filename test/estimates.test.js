@@ -204,6 +204,7 @@ test('a configured estimate exports the reference profit sheet without rounding 
 });
 
 test('superadmin builds templates and admins fill estimates from a fixed template version', async (t) => {
+  t.mock.method(require('../src/data/leadsStore'), 'getLeads', () => []);
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'top-home-estimates-'));
   const isolatedStore = store.createFileEstimatesStore(directory);
   t.after(() => fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }));

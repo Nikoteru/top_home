@@ -297,31 +297,31 @@
       "id": 1,
       "title": "Продуманная архитектура",
       "text": "Каждый проект проработан архитекторами с учётом освещённости, сторон света и рельефа участка.",
-      "image": "/uploads/1788433354138-2a4a2abc91ce.jpg"
+      "image": "/images/advantages/architecture-v1.webp"
     },
     {
       "id": 2,
       "title": "Удобство без лестниц",
       "text": "Один уровень — комфортно для семей с детьми и пожилыми родственниками.",
-      "image": "/images/advantage-2.svg"
+      "image": "/images/advantages/step-free-v1.webp"
     },
     {
       "id": 3,
       "title": "Светлые интерьеры",
       "text": "Большие окна и открытые пространства наполняют дом естественным светом.",
-      "image": "/images/advantage-3.svg"
+      "image": "/images/advantages/daylight-v1.webp"
     },
     {
       "id": 4,
       "title": "Экологичные материалы",
       "text": "Используем сертифицированные материалы, безопасные для здоровья.",
-      "image": "/images/advantage-4.svg"
+      "image": "/images/advantages/natural-materials-v1.webp"
     },
     {
       "id": 5,
       "title": "Готовое пространство двора",
       "text": "Продумываем террасы, зоны отдыха и подъездные пути ещё на этапе проекта.",
-      "image": "/images/advantage-5.svg"
+      "image": "/images/advantages/garden-v1.webp"
     }
   ],
   "contacts": {

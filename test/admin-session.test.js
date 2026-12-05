@@ -33,7 +33,7 @@ function storedSession(store, sid) {
   return new Promise((resolve, reject) => store.get(sid, (error, value) => error ? reject(error) : resolve(value)));
 }
 
-async function fixture(t) {
+async function fixture(t, { credentials = false } = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ladoga-admin-session-'));
   const servers = [];
   const secret = randomBytes(32).toString('hex');
@@ -53,13 +53,18 @@ async function fixture(t) {
   });
   const isolated = estimatesStore.createFileEstimatesStore(directory);
   for (const [name, method] of Object.entries(isolated)) t.mock.method(estimatesStore, name, method);
+  const usernames = { admin: 'session-admin-fixture', superadmin: 'session-super-fixture' };
   t.mock.method(adminStore, 'verifyLogin', (username, entered) => {
     if (entered !== fixtureLoginPassword) return null;
-    if (username === 'session-admin-fixture') return 'admin';
-    if (username === 'session-super-fixture') return 'superadmin';
-    return null;
+    return Object.keys(usernames).find((role) => usernames[role] === username) || null;
   });
-  t.mock.method(adminStore, 'updateCredentials', () => { throw new Error('Session tests must not update credentials'); });
+  t.mock.method(adminStore, 'getAdmin', (role = 'admin') => ({ username: usernames[role] }));
+  t.mock.method(adminStore, 'updateCredentials', (role, values) => {
+    if (!credentials) throw new Error('Session tests must not update credentials');
+    assert.equal(values.currentPassword, fixtureLoginPassword);
+    usernames[role] = values.username.trim();
+    return true;
+  });
   t.mock.method(contentStore, 'getContent', () => ({ stages: [], projects: [], calculator: { blocks: [] } }));
   t.mock.method(catalogStore, 'getCatalogEntries', () => []);
   t.mock.method(leadsStore, 'getLeads', () => []);
@@ -127,6 +132,7 @@ test('administrator sessions rotate on login, slide for thirty minutes, survive 
   const record = await storedSession(first.store, sidFrom(adminCookie.token));
   assert.equal(record.isAdmin, true);
   assert.equal(record.adminRole, 'admin');
+  assert.equal(record.adminUsername, 'session-admin-fixture');
   assert.equal(await storedSession(first.store, sidFrom(guestCookie.token)), null);
   const preLoginToken = await fetch(first.origin + '/admin/estimate-runs', { headers: { Cookie: guestCookie.token }, redirect: 'manual' });
   assert.equal(preLoginToken.status, 302);
@@ -159,6 +165,7 @@ test('administrator sessions rotate on login, slide for thirty minutes, survive 
   const superCookie = cookieFrom(superLogin);
   assert.notEqual(sidFrom(superCookie.token), sidFrom(adminCookie.token));
   assert.equal((await storedSession(secondInstance.store, sidFrom(superCookie.token))).adminRole, 'superadmin');
+  assert.equal((await storedSession(secondInstance.store, sidFrom(superCookie.token))).adminUsername, 'session-super-fixture');
   await closeApp(restarted);
   await closeApp(secondInstance);
   const superRestarted = await startApp();
@@ -168,6 +175,28 @@ test('administrator sessions rotate on login, slide for thirty minutes, survive 
   });
   assert.equal(invalidSignature.status, 302);
   assert.notEqual(sidFrom(cookieFrom(invalidSignature).token), 'attacker-fixed-session');
+});
+
+test('changing administrator credentials updates the authenticated price author login', async (t) => {
+  const { startApp } = await fixture(t, { credentials: true });
+  const instance = await startApp();
+  const signedIn = await login(instance, 'session-admin-fixture');
+  assert.equal(signedIn.status, 302);
+  const cookie = cookieFrom(signedIn);
+  const renamed = await fetch(instance.origin + '/admin/settings/credentials', {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie.token },
+    body: new URLSearchParams({ currentPassword: fixtureLoginPassword, newUsername: '  renamed-admin-fixture  ' }),
+  });
+  assert.equal(renamed.status, 302);
+  assert.equal(renamed.headers.get('location'), '/admin/settings?saved=1');
+  const record = await storedSession(instance.store, sidFrom(cookie.token));
+  assert.equal(record.isAdmin, true);
+  assert.equal(record.adminRole, 'admin');
+  assert.equal(record.adminUsername, 'renamed-admin-fixture');
+  const { resolveMaterialPriceActor } = require('../src/utils/materialPriceActor');
+  assert.deepEqual(await resolveMaterialPriceActor({ session: record }), {
+    type: 'user', id: 'admin', role: 'admin', username: 'renamed-admin-fixture',
+  });
 });
 
 test('production administrator login sets a secure thirty-minute cookie behind the trusted local HTTPS proxy', async (t) => {

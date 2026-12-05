@@ -1,0 +1,9 @@
+<nav class="expenses-nav" aria-label="Разделы учёта расходов">
+  <% [
+    { id: 'expenses', href: '/admin/expenses', label: 'Расходы' },
+    { id: 'categories', href: '/admin/expenses/categories', label: 'Статьи' },
+    { id: 'contracts', href: '/admin/expenses/contracts', label: 'Договоры' },
+  ].forEach(function(link) { %>
+    <a class="expenses-nav-link" href="<%= link.href %>"<% if (active === link.id) { %> aria-current="page"<% } %>><%= link.label %></a>
+  <% }); %>
+</nav>

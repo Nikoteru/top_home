@@ -52,7 +52,7 @@ function addDatabaseLead(lead) {
 // полей должно быть заполнено — это проверяется до вызова addLead.
 // details — необязательное описание контекста заявки (например, конфигурация
 // из формы подбора проекта).
-function addLead({ name, phone, email, details }) {
+function addLead({ name, phone, email, details, comment }, { source, actor } = {}) {
   const lead = {
     id: crypto.randomUUID(),
     name,
@@ -60,9 +60,17 @@ function addLead({ name, phone, email, details }) {
     email: email || '',
     details: details || '',
     status: 'new',
-    comment: '',
+    comment: comment || '',
     createdAt: new Date().toISOString(),
   };
+  if (source === 'manual') {
+    lead.source = 'manual';
+    lead.createdBy = actor?.type === 'user' && typeof actor.id === 'string'
+      ? { type: 'user', id: actor.id,
+        ...(typeof actor.username === 'string' ? { username: actor.username } : {}),
+        ...(typeof actor.role === 'string' ? { role: actor.role } : {}) }
+      : { type: 'unknown', id: 'unknown' };
+  }
   if (database.enabled) return addDatabaseLead(lead);
   const leads = readLeads();
   leads.unshift(lead); // новые обращения — сверху списка
@@ -97,18 +105,25 @@ function updateLeadComment(id, comment) {
 }
 
 async function deleteDatabaseLead(id) {
-  const { rowCount } = await database.query('DELETE FROM leads WHERE id = $1', [id]);
-  return rowCount > 0;
+  try {
+    const { rowCount } = await database.query('DELETE FROM leads WHERE id = $1', [id]);
+    return rowCount > 0;
+  } catch (error) {
+    if (error.code === '23503') return { status: 409, error: 'К заявке привязан договор. Сначала перенесите или удалите договор в разделе «Расходы».' };
+    throw error;
+  }
 }
 
 function deleteLead(id) {
   if (database.enabled) return deleteDatabaseLead(id);
-  const leads = readLeads();
-  const index = leads.findIndex((l) => l.id === id);
-  if (index === -1) return false;
-  leads.splice(index, 1);
-  saveLeads(leads);
-  return true;
+  return require('./expensesStore').guardLeadDeletion(id, () => {
+    const leads = readLeads();
+    const index = leads.findIndex((l) => l.id === id);
+    if (index === -1) return false;
+    leads.splice(index, 1);
+    saveLeads(leads);
+    return true;
+  });
 }
 
 module.exports = { getLeads, addLead, updateLeadStatus, updateLeadComment, deleteLead, STATUSES };

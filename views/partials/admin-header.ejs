@@ -1,10 +1,11 @@
 <%
+  const requestsOnly = typeof isRequestsManager !== 'undefined' && isRequestsManager;
   const estimates = [{ id: 'estimateRuns', path: '/admin/estimate-runs', label: 'Расчёт смет' }];
   if (isSuperadmin) estimates.push({ id: 'estimates', path: '/admin/estimates', label: 'Шаблоны смет' });
   estimates.push({ id: 'estimateCatalog', path: '/admin/estimate-catalog', label: 'Работы и материалы' });
   estimates.push({ id: 'estimateUnits', path: '/admin/calculator/directory#estimate-units', label: 'Единицы измерения' });
 
-  const groups = [
+  const groups = requestsOnly ? [] : [
     { id: 'site', label: 'Сайт', links: [
       { id: 'home', path: '/admin/home', label: 'Главная страница' },
       { id: 'portfolio', path: '/admin/portfolio', label: 'Портфолио' },
@@ -20,14 +21,16 @@
   ];
   const serviceLinks = [
     { id: 'requests', path: '/admin/requests', label: 'Обращения', count: newRequestsCount },
-    { id: 'settings', path: '/admin/settings', label: 'Настройки' },
+    ...(!requestsOnly ? [{ id: 'settings', path: '/admin/settings', label: 'Настройки' }] : []),
   ];
+  if (isSuperadmin) serviceLinks.unshift({ id: 'expenses', path: '/admin/expenses', label: 'Расходы' });
+  if (typeof chatAllowed !== 'undefined' && chatAllowed) serviceLinks.unshift({ id: 'supportChat', path: '/admin/support-chat', label: 'Чат поддержки' });
   const current = [...groups.flatMap(({ links }) => links), ...serviceLinks].find(({ id }) => id === active);
 %>
 <header class="admin-header">
   <div class="container admin-header-inner">
     <div class="admin-header-brand">
-      <%- include('brand-logo', { href: '/admin/houses', variant: 'admin' }) %>
+      <%- include('brand-logo', { href: requestsOnly ? '/admin/requests' : '/admin/houses', variant: 'admin' }) %>
       <% if (current) { %><span class="admin-header-current"><%= current.label %></span><% } %>
     </div>
 
@@ -63,7 +66,7 @@
       </nav>
 
       <div class="admin-header-actions">
-        <a href="/" target="_blank" rel="noopener" class="btn btn-outline btn-small">Открыть сайт</a>
+        <% if (!requestsOnly) { %><a href="/" target="_blank" rel="noopener" class="btn btn-outline btn-small">Открыть сайт</a><% } %>
         <form method="POST" action="/admin/logout">
           <button type="submit" class="btn btn-ghost btn-small">Выйти</button>
         </form>

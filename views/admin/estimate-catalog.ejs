@@ -17,6 +17,7 @@
         <p class="estimate-catalog-intro">Справочник позиций для смет: наименования, единицы измерения и цены.</p>
       </div>
       <div class="estimate-catalog-actions">
+        <a href="/admin/estimate-catalog/prices" class="btn btn-outline btn-small">Обновление цен</a>
         <a href="/admin/calculator/directory#estimate-units" class="btn btn-outline btn-small">Единицы измерения</a>
         <a href="/admin/estimate-catalog/new" class="btn btn-accent btn-small">Добавить позицию</a>
       </div>
@@ -125,8 +126,17 @@
                   </th>
                   <td data-label="Тип"><%= entry.type === 'work' ? 'Работа' : 'Материал' %></td>
                   <td data-label="Ед. изм." title="<%= entry.unit ? entry.unit.label : '' %>"><%= entry.unit ? entry.unit.value : '—' %></td>
-                  <td data-label="Цена за ед., ₽" class="estimate-catalog-price"><%= entry.price == null || entry.price === '' ? '—' : entry.price %></td>
-                  <td class="estimate-catalog-row-actions"><a href="<%= editPath %>" class="btn btn-outline btn-small" aria-label="Редактировать: <%= entry.title %>">Редактировать</a></td>
+                  <td data-label="Цена за ед., ₽" class="estimate-catalog-price"><span><%= entry.price == null || entry.price === '' ? '—' : entry.price %>
+                    <% if (entry.priceObservationDisplay) { %>
+                      <span class="estimate-price-observation">Проверено: <%= entry.priceObservationDisplay.time %> МСК
+                        <% if (entry.priceObservationDisplay.source) { %><a href="<%= entry.priceObservationDisplay.source.href %>" target="_blank" rel="noopener noreferrer"><%= entry.priceObservationDisplay.source.label %></a><% } %>
+                      </span>
+                    <% } %>
+                  </span></td>
+                  <td class="estimate-catalog-row-actions"><div class="estimate-catalog-actions">
+                    <a href="<%= editPath %>" class="btn btn-outline btn-small" aria-label="Редактировать: <%= entry.title %>">Редактировать</a>
+                    <% if (entry.type === 'material') { %><a href="/admin/estimate-catalog/<%= encodeURIComponent(entry.id) %>/history" class="btn btn-outline btn-small" aria-label="История цены: <%= entry.title %>">История цены</a><% } %>
+                  </div></td>
                 </tr>
               <% }); %>
             </tbody>

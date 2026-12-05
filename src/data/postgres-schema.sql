@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS leads (
 );
 
 CREATE TABLE IF NOT EXISTS admin_accounts (
-  id text PRIMARY KEY CHECK (id IN ('admin', 'superadmin')),
+  id text PRIMARY KEY CONSTRAINT admin_accounts_role_check CHECK (id IN ('admin', 'superadmin', 'manager')),
   data jsonb NOT NULL
 );
 

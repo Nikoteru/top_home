@@ -5,24 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <%- include('../partials/head-meta', { titleText: 'Админка — обращения' }) %>
   <link rel="stylesheet" href="/css/style.css">
+  <% if (isSuperadmin) { %><link rel="stylesheet" href="/css/expenses.css"><% } %>
+  <link rel="stylesheet" href="/css/requests.css">
 </head>
 <body class="admin-body">
   <%- include('../partials/admin-header', { active: 'requests', newRequestsCount }) %>
 
-  <main class="container admin-main">
+  <main class="container admin-main requests-main">
     <div class="admin-section-header admin-section-header--wide">
       <div>
-        <h2 class="admin-section-title">Обращения с сайта</h2>
+        <h1 class="admin-section-title">Обращения</h1>
         <span class="admin-section-count"><%= leads.length %> шт.</span>
       </div>
       <div class="admin-requests-toolbar">
-        <span class="auto-refresh-indicator" id="autoRefreshIndicator">Автообновление: раз в 5 сек</span>
+        <a href="/admin/requests/new" class="btn btn-accent btn-small">Создать обращение</a>
         <a href="/admin/requests/export.xlsx" class="btn btn-outline btn-small">Скачать в Excel</a>
+        <span class="auto-refresh-indicator" id="autoRefreshIndicator"><%= error ? 'Автообновление приостановлено' : 'Автообновление: раз в 5 сек' %></span>
       </div>
     </div>
 
+    <% if (added) { %><div class="alert alert-success" role="status">Обращение создано.</div><% } %>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+
     <% if (leads.length === 0) { %>
-      <p class="admin-empty">Пока нет ни одного обращения — они появятся здесь, как только кто-то отправит заявку с сайта.</p>
+      <p class="admin-empty">Пока нет ни одного обращения. Создайте обращение вручную или дождитесь заявки с сайта.</p>
     <% } else { %>
       <div class="leads-table-wrap">
         <table class="leads-table">
@@ -33,15 +39,19 @@
               <th>Контакты</th>
               <th>Статус</th>
               <th>Комментарий</th>
+              <% if (isSuperadmin) { %><th>Договоры</th><% } %>
               <th>Действия</th>
             </tr>
           </thead>
           <tbody>
             <% leads.forEach(function(lead) { %>
-              <tr>
+              <tr id="request-<%= lead.id %>">
                 <td><%= new Date(lead.createdAt).toLocaleString('ru-RU') %></td>
                 <td>
                   <%= lead.name %>
+                  <% if (lead.source === 'manual') { %>
+                    <span class="request-source-badge">Создано вручную</span>
+                  <% } %>
                   <% if (lead.details) { %>
                     <div class="lead-details"><%= lead.details %></div>
                   <% } %>
@@ -72,6 +82,14 @@
                     <button type="submit" class="btn btn-outline btn-small">Сохранить</button>
                   </form>
                 </td>
+                <% if (isSuperadmin) { %>
+                  <td class="lead-contracts-cell">
+                    <% contracts.filter((contract) => contract.leadId === lead.id).forEach(function(contract) { %>
+                      <a class="lead-contract-link" href="/admin/expenses/contracts/<%= encodeURIComponent(contract.id) %>/edit"><%= contract.number ? '№ ' + contract.number + ' — ' : '' %><%= contract.title %></a>
+                    <% }); %>
+                    <a class="btn btn-outline btn-small" href="/admin/expenses/contracts/new?leadId=<%= encodeURIComponent(lead.id) %>">Прикрепить договор</a>
+                  </td>
+                <% } %>
                 <td class="leads-actions">
                   <% if (lead.status !== 'completed') { %>
                     <form method="POST" action="/admin/requests/<%= lead.id %>/status">
@@ -110,12 +128,13 @@
     // пока админ печатает комментарий, чтобы не потерять несохранённый текст.
     (function () {
       var editing = false;
+      var paused = <%= Boolean(error) %>;
       document.querySelectorAll('[data-editing-guard]').forEach(function (el) {
         el.addEventListener('focus', function () { editing = true; });
         el.addEventListener('blur', function () { editing = false; });
       });
       setInterval(function () {
-        if (!editing) window.location.reload();
+        if (!editing && !paused) window.location.reload();
       }, 5000);
     })();
   </script>

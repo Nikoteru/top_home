@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: 'Админка — чат с посетителями' }) %>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/support-chat-admin.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'supportChat', newRequestsCount }) %>
+
+  <main class="container admin-main support-chat-main" id="support-chat-admin">
+    <div class="support-chat-heading">
+      <div>
+        <h1 class="admin-section-title">Чат с посетителями</h1>
+        <p>Отдельный диалог с каждым посетителем сайта. Время указано по Москве.</p>
+      </div>
+      <span class="support-chat-connection" id="chat-connection" role="status">Подключение…</span>
+    </div>
+
+    <noscript><p class="alert alert-error">Для работы с чатом включите JavaScript в браузере.</p></noscript>
+
+    <div class="support-chat-workspace" id="chat-workspace">
+      <section class="support-chat-inbox" aria-labelledby="chat-inbox-title">
+        <div class="support-chat-inbox__tools">
+          <h2 id="chat-inbox-title">Диалоги <span id="chat-inbox-count"></span></h2>
+          <label class="support-chat-label" for="chat-search">Поиск по имени и контакту</label>
+          <input type="search" id="chat-search" placeholder="Имя или контакт" maxlength="160" autocomplete="off">
+          <label class="support-chat-label" for="chat-filter">Статус диалога</label>
+          <select id="chat-filter">
+            <option value="all">Все диалоги</option>
+            <option value="open">Открытые</option>
+            <option value="closed">Закрытые</option>
+          </select>
+        </div>
+        <div class="support-chat-notice" id="chat-inbox-error" role="alert" hidden>
+          <p id="chat-inbox-error-text"></p>
+          <button type="button" class="btn btn-outline btn-small" id="chat-inbox-retry">Повторить загрузку</button>
+        </div>
+        <p class="support-chat-empty" id="chat-inbox-empty" role="status">Загрузка диалогов…</p>
+        <ul class="support-chat-conversations" id="chat-conversations" aria-label="Диалоги с посетителями"></ul>
+        <div class="support-chat-inbox__more" id="chat-inbox-more" hidden>
+          <button type="button" class="btn btn-outline btn-small" id="chat-load-conversations">Загрузить ещё диалоги</button>
+        </div>
+      </section>
+
+      <section class="support-chat-thread" aria-label="Переписка с посетителем">
+        <div class="support-chat-welcome" id="chat-welcome">
+          <span class="support-chat-welcome__icon" aria-hidden="true">↗</span>
+          <h2>Выберите диалог</h2>
+          <p>Здесь появятся сообщения посетителя и ответы сотрудников.</p>
+        </div>
+
+        <div class="support-chat-detail" id="chat-detail" hidden>
+          <div class="support-chat-thread__header">
+            <button type="button" class="btn btn-outline btn-small support-chat-back" id="chat-back">← Диалоги</button>
+            <div class="support-chat-person">
+              <h2 id="chat-person-name" tabindex="-1"></h2>
+              <p id="chat-person-contact"></p>
+              <small>Имя и контакт указаны посетителем и не проверены</small>
+            </div>
+            <div class="support-chat-thread__actions">
+              <span class="support-chat-status" id="chat-person-status"></span>
+              <button type="button" class="btn btn-outline btn-small" id="chat-toggle-status" disabled>Закрыть диалог</button>
+            </div>
+          </div>
+
+          <div class="support-chat-notice" id="chat-thread-error" role="alert" hidden>
+            <p id="chat-thread-error-text"></p>
+            <button type="button" class="btn btn-outline btn-small" id="chat-thread-retry">Повторить загрузку</button>
+          </div>
+
+          <div class="support-chat-history" id="chat-history" tabindex="0" aria-label="История сообщений">
+            <div class="support-chat-older">
+              <button type="button" class="btn btn-outline btn-small" id="chat-load-older" hidden>Загрузить предыдущие сообщения</button>
+            </div>
+            <p class="support-chat-empty" id="chat-messages-empty" role="status">Загрузка сообщений…</p>
+            <ol class="support-chat-messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Сообщения по порядку времени"></ol>
+          </div>
+
+          <form class="support-chat-compose" id="chat-reply-form">
+            <p class="support-chat-closed-hint" id="chat-closed-hint" hidden>Диалог закрыт. Откройте его, чтобы ответить посетителю.</p>
+            <label class="support-chat-label" for="chat-reply">Ответ посетителю</label>
+            <textarea id="chat-reply" name="body" rows="3" maxlength="4000" placeholder="Напишите сообщение…" required disabled aria-describedby="chat-reply-hint chat-reply-count"></textarea>
+            <div class="support-chat-compose__footer">
+              <span id="chat-reply-hint">Ответ сохранится в истории диалога</span>
+              <span id="chat-reply-count">0 / 4000</span>
+              <button type="submit" class="btn btn-accent btn-small" id="chat-send" disabled>Отправить</button>
+            </div>
+            <p class="support-chat-form-error" id="chat-form-error" role="alert" hidden></p>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="/js/support-chat-admin.js" defer></script>
+</body>
+</html>

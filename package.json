@@ -9,6 +9,15 @@
     "db:migrate": "node scripts/migrate-db.js",
     "db:migrate-materials": "node scripts/migrate-project-materials.js",
     "catalog:import": "node scripts/import-estimate-catalog.js",
+    "prices:migrate": "node scripts/migrate-material-prices.js",
+    "prices:history:migrate": "node scripts/migrate-material-price-history.js",
+    "expenses:migrate": "node scripts/migrate-expenses.js",
+    "accounts:migrate": "node scripts/migrate-admin-roles.js",
+    "accounts:create-manager": "node scripts/create-manager-account.js",
+    "chat:migrate": "node scripts/migrate-support-chat.js",
+    "prices:check": "node scripts/update-material-prices.js --check",
+    "prices:dry-run": "node scripts/update-material-prices.js --dry-run --force",
+    "prices:update": "node scripts/update-material-prices.js --apply",
     "test": "node --test"
   },
   "dependencies": {

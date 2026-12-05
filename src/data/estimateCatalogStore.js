@@ -3,6 +3,8 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const database = require('./database');
 const defaultUnits = require('./estimateUnits');
+const { withFilePriceWrite, recoverMaterialPriceTransaction, buildPriceHistoryEvent, insertHistory,
+  appendHistory, readFileHistory, commitFilePriceTransaction, ensureHistorySchema } = require('./materialPriceHistory');
 
 const catalogTable = 'estimate_catalog';
 const schemaFile = path.join(__dirname, 'estimate-catalog-schema.sql');
@@ -50,6 +52,30 @@ function sourceValue(value, sourceName) {
   return source;
 }
 
+function priceTrackingValue(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.enabled !== 'boolean') {
+    throw new Error('Проверьте настройку автоматической цены.');
+  }
+  const query = text(value.query, 'поисковый запрос цены', { max: 500 });
+  const sourceUrls = value.sourceUrls ?? [];
+  if (!Array.isArray(sourceUrls) || sourceUrls.length > 5) throw new Error('Укажите не более пяти HTTPS-ссылок на источники цены.');
+  const normalized = sourceUrls.map((value) => {
+    if (typeof value !== 'string' || value.length > 2048) throw new Error('Некорректная ссылка на источник цены.');
+    let url; try { url = new URL(value); } catch { throw new Error('Некорректная ссылка на источник цены.'); }
+    if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Источники цены должны использовать HTTPS.');
+    return url.href;
+  });
+  if (new Set(normalized).size !== normalized.length) throw new Error('Источники цены не должны повторяться.');
+  return { enabled: value.enabled, query, sourceUrls: normalized };
+}
+
+function priceIdentity(value) {
+  if (value === undefined || value === '') return '';
+  const [whole, fraction = ''] = value.replace(',', '.').split('.');
+  const decimal = fraction.replace(/0+$/u, '');
+  return `${whole.replace(/^0+(?=\d)/u, '')}${decimal ? `.${decimal}` : ''}`;
+}
+
 function catalogValues(values) {
   if (!values || typeof values !== 'object' || Array.isArray(values)) throw new Error('Не указана запись справочника.');
   if (!['work', 'material'].includes(values.type)) throw new Error('Выберите тип: работа или материал.');
@@ -70,6 +96,7 @@ function catalogValues(values) {
     entry.price = values.price.replace(',', '.').replace(/^0+(?=\d)/u, '');
   }
   if (values.source !== undefined) entry.source = sourceValue(values.source);
+  if (values.priceTracking !== undefined) entry.priceTracking = priceTrackingValue(values.priceTracking);
   return entry;
 }
 
@@ -134,7 +161,10 @@ function savedEntry(id, revision, values, current, units, entries) {
   if (current && current.revision !== revision) return { status: 409, error: 'Запись уже изменена. Обновите страницу.' };
   let normalized;
   try {
-    normalized = catalogValues({ ...values, ...(current?.source ? { source: current.source } : {}) });
+    normalized = catalogValues({ ...values,
+      ...(values?.priceTracking === undefined && current?.priceTracking ? { priceTracking: current.priceTracking } : {}),
+      ...(current?.source ? { source: current.source } : {}),
+    });
   } catch (error) {
     return invalid(error);
   }
@@ -142,52 +172,86 @@ function savedEntry(id, revision, values, current, units, entries) {
   if (normalized.source && entries.some((entry) => entry.id !== id && entry.source?.key === normalized.source.key)) {
     return { status: 409, error: 'Эта строка источника уже импортирована.' };
   }
+  if (current?.priceObservation && priceIdentity(current.price) === priceIdentity(normalized.price)
+    && current.unitId === normalized.unitId && current.type === normalized.type && current.title === normalized.title) {
+    normalized.priceObservation = structuredClone(current.priceObservation);
+  }
   return { ...normalized, id: id || randomUUID(), revision: (current?.revision || 0) + 1 };
+}
+
+function priceEvent(current, saved, units, { actor, reason } = {}) {
+  return buildPriceHistoryEvent({ current, saved, actor, reason,
+    unitValue: units.find((unit) => unit.id === saved.unitId)?.value || '',
+    oldUnitValue: units.find((unit) => unit.id === current?.unitId)?.value || '' });
 }
 
 function createFileEstimateCatalogStore(directory) {
   const catalogFile = path.join(directory, 'estimate-catalog.json');
   const unitsFile = path.join(directory, 'estimate-units.json');
-  const getCatalogEntries = () => readCollection(catalogFile);
+  const getCatalogEntries = () => recoverMaterialPriceTransaction(directory)?.catalog || readCollection(catalogFile);
   const getUnits = () => readCollection(unitsFile, defaultUnits.map((unit, index) => ({ ...unit, id: String(index + 1) })));
 
-  function saveCatalogEntry(id, revision, values) {
-    const entries = getCatalogEntries();
-    const current = entries.find((entry) => entry.id === id);
-    const saved = savedEntry(id, revision, values, current, getUnits(), entries);
-    if (saved.status) return saved;
-    if (current) entries[entries.indexOf(current)] = saved;
-    else entries.push(saved);
-    writeCollection(catalogFile, entries);
-    return { id: saved.id, revision: saved.revision };
+  function saveCatalogEntry(id, revision, values, context = {}) {
+    return withFilePriceWrite(directory, () => {
+      const entries = getCatalogEntries();
+      const current = entries.find((entry) => entry.id === id);
+      const units = getUnits();
+      const saved = savedEntry(id, revision, values, current, units, entries);
+      if (saved.status) return saved;
+      let event;
+      try { event = priceEvent(current, saved, units, context); } catch (error) { return invalid(error); }
+      const history = event ? appendHistory(readFileHistory(directory), event) : null;
+      if (current) entries[entries.indexOf(current)] = saved;
+      else entries.push(saved);
+      if (event) commitFilePriceTransaction(directory, { catalog: entries,
+        checks: readCollection(path.join(directory, 'material-price-checks.json')), history });
+      else writeCollection(catalogFile, entries);
+      return { id: saved.id, revision: saved.revision };
+    });
   }
 
-  function importCatalogEntries(rows, { apply = false, sourceName } = {}) {
-    const validated = importRows(rows, sourceName);
-    if (validated.status) return validated;
-    const entries = getCatalogEntries();
-    const units = getUnits();
-    const plan = planImport(validated.rows, entries, units);
-    if (apply !== true || !plan.addedEntries.length) return { ...plan.result, applied: apply === true };
-    // Validation finishes before any write. Units are committed first so every catalog
-    // reference resolves; restore them if committing the catalog fails.
-    const previousUnits = fs.existsSync(unitsFile) ? fs.readFileSync(unitsFile) : null;
-    try {
-      if (plan.addedUnits.length) writeCollection(unitsFile, [...units, ...plan.addedUnits]);
-      writeCollection(catalogFile, [...entries, ...plan.addedEntries]);
-    } catch (error) {
-      if (plan.addedUnits.length) {
-        if (previousUnits === null) {
-          if (fs.existsSync(unitsFile)) fs.unlinkSync(unitsFile);
-        } else {
-          const temporary = `${unitsFile}.tmp`;
-          fs.writeFileSync(temporary, previousUnits, { mode: 0o600 });
-          fs.renameSync(temporary, unitsFile);
+  function importCatalogEntries(rows, { apply = false, sourceName, actor } = {}) {
+    const perform = () => {
+      const validated = importRows(rows, sourceName);
+      if (validated.status) return validated;
+      const entries = getCatalogEntries();
+      const units = getUnits();
+      const plan = planImport(validated.rows, entries, units);
+      if (apply !== true || !plan.addedEntries.length) return { ...plan.result, applied: apply === true };
+      let history = readFileHistory(directory);
+      const allUnits = [...units, ...plan.addedUnits];
+      let audited = false;
+      try {
+        for (const entry of plan.addedEntries) {
+          const event = priceEvent(null, entry, allUnits, { actor, reason: 'Импорт справочника' });
+          if (event) { history = appendHistory(history, event); audited = true; }
         }
+      } catch (error) { return invalid(error); }
+      const checks = audited ? readCollection(path.join(directory, 'material-price-checks.json')) : null;
+      // Validation finishes before any write. Units are committed first so every catalog
+      // reference resolves; restore them if committing the catalog fails.
+      const previousUnits = fs.existsSync(unitsFile) ? fs.readFileSync(unitsFile) : null;
+      try {
+        if (plan.addedUnits.length) writeCollection(unitsFile, [...units, ...plan.addedUnits]);
+        if (audited) commitFilePriceTransaction(directory, { catalog: [...entries, ...plan.addedEntries], checks, history });
+        else writeCollection(catalogFile, [...entries, ...plan.addedEntries]);
+      } catch (error) {
+        // A persisted journal is already the logical commit. Keep its unit
+        // references valid while the next reader completes crash recovery.
+        if (plan.addedUnits.length && !fs.existsSync(path.join(directory, 'material-price-transaction.json'))) {
+          if (previousUnits === null) {
+            if (fs.existsSync(unitsFile)) fs.unlinkSync(unitsFile);
+          } else {
+            const temporary = `${unitsFile}.tmp`;
+            fs.writeFileSync(temporary, previousUnits, { mode: 0o600 });
+            fs.renameSync(temporary, unitsFile);
+          }
+        }
+        throw error;
       }
-      throw error;
-    }
-    return { ...plan.result, applied: true };
+      return { ...plan.result, applied: true };
+    };
+    return apply === true ? withFilePriceWrite(directory, perform) : perform();
   }
 
   return { getCatalogEntries, saveCatalogEntry, importCatalogEntries, ensureCatalogSchema: () => ({ ready: true }) };
@@ -197,7 +261,10 @@ function createPostgresEstimateCatalogStore(db) {
   const listUnits = async (client) => (await client.query('SELECT data FROM estimate_units ORDER BY position DESC, id')).rows.map(({ data }) => data);
   const listEntries = async (client) => (await client.query(`SELECT data FROM ${catalogTable} ORDER BY position, id`)).rows.map(({ data }) => data);
   const catalogExists = async (client) => (await client.query("SELECT to_regclass('top_home.estimate_catalog') IS NOT NULL AS ready")).rows[0].ready;
-  const createSchema = (client) => client.query(fs.readFileSync(schemaFile, 'utf8'));
+  const createSchema = async (client) => {
+    await client.query(fs.readFileSync(schemaFile, 'utf8'));
+    await ensureHistorySchema(client);
+  };
 
   async function getCatalogEntries() {
     return await catalogExists(db) ? listEntries(db) : [];
@@ -210,15 +277,18 @@ function createPostgresEstimateCatalogStore(db) {
     });
   }
 
-  async function saveCatalogEntry(id, revision, values) {
+  async function saveCatalogEntry(id, revision, values, context = {}) {
     try {
       return await db.transaction(async (client) => {
         if (!await catalogExists(client)) return { status: 422, error: 'Сначала выполните миграцию справочника.' };
         await client.query(`LOCK TABLE ${catalogTable} IN SHARE ROW EXCLUSIVE MODE`);
         const entries = await listEntries(client);
         const current = entries.find((entry) => entry.id === id);
-        const saved = savedEntry(id, revision, values, current, await listUnits(client), entries);
+        const units = await listUnits(client);
+        const saved = savedEntry(id, revision, values, current, units, entries);
         if (saved.status) return saved;
+        let event;
+        try { event = priceEvent(current, saved, units, context); } catch (error) { return invalid(error); }
         if (current) {
           const updated = await client.query(`UPDATE ${catalogTable} SET data = $2, revision = $3 WHERE id = $1 AND revision = $4`,
             [saved.id, saved, saved.revision, revision]);
@@ -227,17 +297,19 @@ function createPostgresEstimateCatalogStore(db) {
           await client.query(`INSERT INTO ${catalogTable} (id, data, revision, position)
             VALUES ($1, $2, $3, (SELECT COALESCE(MAX(position), 0) + 1 FROM ${catalogTable}))`, [saved.id, saved, saved.revision]);
         }
+        if (event) await insertHistory(client, event);
         return { id: saved.id, revision: saved.revision };
       });
     } catch (error) {
       if (error.code === '23503') return { status: 422, error: 'Единица измерения не существует.' };
       if (error.code === '23505') return { status: 409, error: 'Эта строка источника уже импортирована.' };
       if (error.code === '23514') return { status: 422, error: 'Некорректная запись справочника.' };
+      if (error.code === '42P01') return { status: 422, error: 'Сначала выполните миграцию истории цен.' };
       throw error;
     }
   }
 
-  function importCatalogEntries(rows, { apply = false, sourceName } = {}) {
+  function importCatalogEntries(rows, { apply = false, sourceName, actor } = {}) {
     const validated = importRows(rows, sourceName);
     if (validated.status) return Promise.resolve(validated);
     return db.transaction(async (client) => {
@@ -248,8 +320,17 @@ function createPostgresEstimateCatalogStore(db) {
         await client.query(`LOCK TABLE ${catalogTable} IN SHARE ROW EXCLUSIVE MODE`);
       }
       const entries = await catalogExists(client) ? await listEntries(client) : [];
-      const plan = planImport(validated.rows, entries, await listUnits(client));
+      const units = await listUnits(client);
+      const plan = planImport(validated.rows, entries, units);
       if (apply !== true) return plan.result;
+      const allUnits = [...units, ...plan.addedUnits];
+      const events = [];
+      try {
+        for (const entry of plan.addedEntries) {
+          const event = priceEvent(null, entry, allUnits, { actor, reason: 'Импорт справочника' });
+          if (event) events.push(event);
+        }
+      } catch (error) { return invalid(error); }
       for (const unit of plan.addedUnits) {
         await client.query(`INSERT INTO estimate_units (id, data, position)
           VALUES ($1, $2, (SELECT COALESCE(MIN(position), 0) - 1 FROM estimate_units))`, [unit.id, unit]);
@@ -258,6 +339,7 @@ function createPostgresEstimateCatalogStore(db) {
         await client.query(`INSERT INTO ${catalogTable} (id, data, revision, position)
           VALUES ($1, $2, $3, (SELECT COALESCE(MAX(position), 0) + 1 FROM ${catalogTable}))`, [entry.id, entry, entry.revision]);
       }
+      for (const event of events) await insertHistory(client, event);
       return { ...plan.result, applied: true };
     });
   }

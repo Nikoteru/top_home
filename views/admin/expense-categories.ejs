@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: 'Статьи расходов — Админка' }) %>
+  <link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/expenses.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'expenses', newRequestsCount }) %>
+  <% const newDraft = draft && !draft.id ? draft : { title: '', archived: false }; %>
+  <main class="container admin-main expenses-main">
+    <div class="admin-section-header expenses-header"><div><h1 class="admin-section-title">Статьи расходов</h1><p class="expenses-intro">Архив сохраняет статью в уже внесённых расходах.</p></div></div>
+    <%- include('../partials/expenses-nav', { active: 'categories' }) %>
+    <% if (saved) { %><div class="alert alert-success" role="status">Статья сохранена.</div><% } %>
+    <% if (deleted) { %><div class="alert alert-success" role="status">Статья удалена.</div><% } %>
+    <% if (error) { %><div class="alert alert-error" role="alert" id="expense-category-error"><%= error %></div><% } %>
+
+    <section class="admin-card expenses-category-new">
+      <h2 class="expenses-section-title">Добавить статью</h2>
+      <form class="admin-upload-form expenses-category-form" method="POST" action="/admin/expenses/categories"<% if (error && draft && !draft.id) { %> aria-describedby="expense-category-error"<% } %>>
+        <label>Название *<input type="text" name="title" value="<%= newDraft.title || '' %>" placeholder="Например, Материалы" required<% if (error && draft && !draft.id) { %> autofocus<% } %>></label>
+        <label class="admin-checkbox"><input type="checkbox" name="archived" value="1"<%= newDraft.archived ? ' checked' : '' %>> В архиве</label>
+        <button type="submit" class="btn btn-accent btn-small">Добавить статью</button>
+      </form>
+    </section>
+    <div class="expenses-results-heading"><h2 class="expenses-section-title">Сохранённые статьи</h2><span class="admin-section-count"><%= categories.length %></span></div>
+    <% if (!categories.length) { %><p class="admin-empty">Статей пока нет. Создайте первую статью выше.</p><% } %>
+    <div class="expenses-category-list">
+      <% categories.forEach(function(category) { const isDraft = draft && String(draft.id) === String(category.id); const values = isDraft ? { ...category, ...draft } : category; %>
+        <section class="admin-card expenses-category-card">
+          <form class="admin-upload-form expenses-category-form" method="POST" action="/admin/expenses/categories/<%= encodeURIComponent(category.id) %>"<% if (error && isDraft) { %> aria-describedby="expense-category-error"<% } %>>
+            <input type="hidden" name="revision" value="<%= values.revision %>">
+            <label>Название *<input type="text" name="title" value="<%= values.title || '' %>" required<% if (error && isDraft) { %> autofocus<% } %>></label>
+            <label class="admin-checkbox"><input type="checkbox" name="archived" value="1"<%= values.archived ? ' checked' : '' %>> В архиве</label>
+            <div class="admin-form-actions"><button class="btn btn-outline btn-small" type="submit">Сохранить</button><a class="expenses-text-link" href="/admin/expenses?categoryId=<%= encodeURIComponent(category.id) %>">Расходов: <%= category.expenseCount || 0 %></a></div>
+          </form>
+          <div class="expenses-category-delete">
+            <% if (category.expenseCount) { %><span class="field-hint">Используемую статью можно отправить в архив.</span><% } %>
+            <form method="POST" action="/admin/expenses/categories/<%= encodeURIComponent(category.id) %>/delete" data-confirm-delete="Удалить статью «<%= category.title %>»?">
+              <input type="hidden" name="revision" value="<%= category.revision %>"><button type="submit" class="btn btn-danger btn-small"<%= category.expenseCount ? ' disabled' : '' %>>Удалить</button>
+            </form>
+          </div>
+        </section>
+      <% }); %>
+    </div>
+  </main>
+  <script src="/js/confirm-delete.js"></script>
+</body>
+</html>

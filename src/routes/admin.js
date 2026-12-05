@@ -14,7 +14,9 @@ const { MATERIAL_TYPES, getOptionMaterial, isWallBlock } = require('../data/proj
 const branding = require('../data/branding');
 const { getHomePage } = require('../utils/homePage');
 const { getOfficeContacts, normalizeOfficeContacts, OfficeContactsValidationError } = require('../utils/officeContacts');
-const { getLeads, updateLeadStatus, updateLeadComment, deleteLead } = require('../data/leadsStore');
+const { getLeads, addLead, updateLeadStatus, updateLeadComment, deleteLead } = require('../data/leadsStore');
+const { normalizeManualRequest, manualRequestDraft, ManualRequestValidationError } = require('../utils/manualRequest');
+const { resolveMaterialPriceActor: resolveRequestAuthor } = require('../utils/materialPriceActor');
 const { getAdmin, verifyLogin, updateCredentials } = require('../data/adminStore');
 const {
   getEstimates, saveEstimate, deleteEstimate, getEstimateRuns, saveEstimateRun, getEstimateUnits, saveEstimateUnit,
@@ -31,6 +33,7 @@ const { buildProjectPdf } = require('../utils/projectPresentation');
 const { formatTotal } = require('../../public/js/estimate-totals');
 const { isBaseCell } = require('../../public/js/estimate-formulas');
 const { requireAuth } = require('../middleware/auth');
+const { ADMIN_ROLES, adminRole, adminLandingPath, restrictAdminAccess } = require('../middleware/adminAccess');
 const { ICONS, DEFAULT_ICON } = require('../data/calcIcons');
 const { normalizeHouseParameters, getHouseParameterFields } = require('../utils/houseParameters');
 const { DEFAULT_PROJECT_COVER, projectMedia, portfolioMedia, stageGallery } = require('../utils/publicMedia');
@@ -113,10 +116,16 @@ const router = express.Router();
 router.use((req, res, next) => {
   res.locals.branding = branding;
   res.locals.isSuperadmin = req.session?.isAdmin === true && req.session.adminRole === 'superadmin';
+  res.locals.isRequestsManager = adminRole(req.session) === 'manager';
+  res.locals.chatAllowed = require('./supportChat').canUseSupportChat(req.session);
   next();
 });
 
+router.use(restrictAdminAccess);
+
 router.use('/estimate-catalog', require('./estimateCatalogAdmin').createEstimateCatalogRouter({ countNewLeads }));
+router.use('/expenses', require('./expensesAdmin').createExpensesRouter({ countNewLeads }));
+router.use('/support-chat', require('./supportChat').createAdminSupportChatRouter({ countNewLeads }));
 
 router.use('/estimates', requireAuth, (req, res, next) => {
   const isUnitUpdate = req.method === 'POST' && /^\/units(?:\/[^/]+)?\/?$/.test(req.path);
@@ -411,19 +420,20 @@ function withUpload(middleware, handler) {
 // ---- Вход / выход ----
 
 router.get('/login', (req, res) => {
-  if (req.session.isAdmin) return res.redirect('/admin');
+  if (req.session.isAdmin) return res.redirect(adminRole(req.session) === 'manager' ? '/admin/requests' : '/admin');
   res.render('admin/login', { error: null });
 });
 
 router.post('/login', loginLimiter, asyncRoute(async (req, res, next) => {
   const { username, password } = req.body;
   const role = await verifyLogin(username, password);
-  if (role) {
-    const redirectTo = req.session.redirectTo || '/admin';
+  if (ADMIN_ROLES.includes(role)) {
+    const redirectTo = role === 'manager' ? '/admin/requests' : req.session.redirectTo || '/admin';
     return req.session.regenerate((error) => {
       if (error) return next(error);
       req.session.isAdmin = true;
       req.session.adminRole = role;
+      req.session.adminUsername = username;
       req.session.save((saveError) => {
         if (saveError) return next(saveError);
         res.redirect(redirectTo);
@@ -479,7 +489,7 @@ async function renderContentPage(req, res, page, { error = null, status = 200 } 
   });
 }
 
-router.get('/', requireAuth, (req, res) => res.redirect('/admin/houses'));
+router.get('/', requireAuth, (req, res) => res.redirect(adminLandingPath(req.session)));
 router.get('/houses', requireAuth, asyncRoute((req, res) => renderContentPage(req, res, 'houses')));
 router.get('/home', requireAuth, asyncRoute((req, res) => renderContentPage(req, res, 'home')));
 router.post('/home/headings', requireAuth, asyncRoute(async (req, res) => {
@@ -525,12 +535,32 @@ router.get('/calculator/directory', requireAuth, asyncRoute((req, res) => render
 
 // ---- Обращения (заявки с формы на сайте) ----
 
-router.get('/requests', requireAuth, asyncRoute(async (req, res) => {
+async function renderRequests(req, res, { status = 200, error = null } = {}) {
   const leads = await getLeads();
-  res.render('admin/requests', {
+  const contracts = res.locals.isSuperadmin ? await require('../data/expensesStore').getContracts() : [];
+  res.status(status).render('admin/requests', {
     leads,
+    contracts,
+    error,
+    added: !error && req.query.added === '1',
     newRequestsCount: leads.filter((lead) => lead.status === 'new').length,
   });
+}
+router.get('/requests', requireAuth, asyncRoute(renderRequests));
+
+async function renderNewRequest(req, res, draft = manualRequestDraft(), { status = 200, error = null } = {}) {
+  return res.status(status).render('admin/request-new', { draft, error, newRequestsCount: await countNewLeads() });
+}
+router.get('/requests/new', requireAuth, asyncRoute((req, res) => renderNewRequest(req, res)));
+router.post('/requests', requireAuth, asyncRoute(async (req, res) => {
+  let values;
+  try { values = normalizeManualRequest(req.body); }
+  catch (error) {
+    if (!(error instanceof ManualRequestValidationError)) throw error;
+    return renderNewRequest(req, res, manualRequestDraft(req.body), { status: 422, error: error.message });
+  }
+  const lead = await addLead(values, { source: 'manual', actor: await resolveRequestAuthor(req) });
+  return res.redirect(303, `/admin/requests?added=1#request-${encodeURIComponent(lead.id)}`);
 }));
 
 router.post('/requests/:id/status', requireAuth, asyncRoute(async (req, res) => {
@@ -546,7 +576,8 @@ router.post('/requests/:id/comment', requireAuth, asyncRoute(async (req, res) =>
 }));
 
 router.post('/requests/:id/delete', requireAuth, asyncRoute(async (req, res) => {
-  await deleteLead(req.params.id);
+  const result = await deleteLead(req.params.id);
+  if (result?.status) return renderRequests(req, res, { status: result.status, error: result.error });
   res.redirect('/admin/requests');
 }));
 
@@ -641,6 +672,7 @@ router.post('/settings/credentials', requireAuth, asyncRoute(async (req, res) =>
   });
   if (updated === 'invalid-current-password') return fail('Текущий пароль указан неверно');
   if (!updated) return fail('Этот логин уже занят');
+  req.session.adminUsername = newUsername.trim();
   res.redirect('/admin/settings?saved=1');
 }));
 

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: 'История цены — ' + entry.title }) %>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/estimate-catalog.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'estimateCatalog', newRequestsCount }) %>
+  <%
+    const money = (value) => value === undefined || value === null || value === '' ? 'Не задана' : String(value) + ' ₽';
+    const actorName = (actor) => actor?.type === 'robot' ? 'Робот обновления цен' : actor?.type === 'user' ? actor.username || 'Пользователь (имя не сохранено)' : 'Автор не определён';
+    const roles = { admin: 'Администратор', superadmin: 'Суперадминистратор' };
+  %>
+  <main class="container admin-main estimate-catalog-main">
+    <div class="admin-section-header estimate-catalog-header">
+      <div>
+        <h1 class="admin-section-title">История цены</h1>
+        <p class="estimate-catalog-intro estimate-material-history-name"><%= entry.title %></p>
+        <% if (entry.archived) { %><span class="estimate-catalog-archive-badge">Материал в архиве</span><% } %>
+      </div>
+      <div class="estimate-catalog-actions">
+        <a href="/admin/estimate-catalog/<%= encodeURIComponent(entry.id) %>/edit" class="btn btn-outline btn-small">Редактировать позицию</a>
+        <a href="/admin/estimate-catalog" class="btn btn-outline btn-small">К справочнику</a>
+      </div>
+    </div>
+
+    <p class="estimate-prices-help">Здесь фиксируются изменения цены и их авторы. Время указано по Москве. Правки, сделанные до появления истории, могут отсутствовать.</p>
+    <% if (before) { %><p><a class="estimate-price-link" href="/admin/estimate-catalog/<%= encodeURIComponent(entry.id) %>/history">К последним изменениям</a></p><% } %>
+
+    <% if (!history.length) { %>
+      <div class="admin-card estimate-catalog-empty">
+        <p>Записей об изменении цены пока нет.</p>
+        <p>Новые изменения появятся здесь после сохранения цены пользователем или автоматического обновления.</p>
+      </div>
+    <% } else { %>
+      <div class="estimate-price-history" aria-label="Изменения цены материала">
+        <% history.forEach(function(change) {
+          const previousUnit = typeof change.oldUnitValue === 'string' ? change.oldUnitValue : change.unitValue || '';
+          const nextUnit = typeof change.newUnitValue === 'string' ? change.newUnitValue : change.unitValue || '';
+        %>
+          <article class="admin-card estimate-price-check estimate-material-price-change">
+            <div class="estimate-catalog-results-heading">
+              <strong><time datetime="<%= change.changedAt %>"><%= priceTime(change.changedAt) %> МСК</time></strong>
+              <span class="estimate-price-status"><%= change.actor?.type === 'robot' ? 'Автоматическое обновление' : change.actor?.type === 'user' ? 'Изменение пользователем' : 'Изменение цены' %></span>
+            </div>
+            <p class="estimate-price-change"><span><%= money(change.oldPrice) %></span><span aria-hidden="true">→</span><strong><%= money(change.newPrice) %></strong></p>
+            <dl class="estimate-material-history-details">
+              <div><dt>Кто изменил</dt><dd><%= actorName(change.actor) %><% if (change.actor?.type === 'user' && roles[change.actor.role]) { %><span class="field-hint"><%= roles[change.actor.role] %></span><% } %></dd></div>
+              <div><dt>Единица измерения</dt><dd><% if (previousUnit !== nextUnit) { %><%= previousUnit || '—' %> → <%= nextUnit || '—' %><% } else { %><%= nextUnit || '—' %><% } %></dd></div>
+              <% if (change.reason) { %><div><dt>Основание</dt><dd><%= change.reason %></dd></div><% } %>
+              <% if (change.catalogTitle && change.catalogTitle !== entry.title) { %><div><dt>Наименование при изменении</dt><dd><%= change.catalogTitle %></dd></div><% } %>
+              <% if (change.source) { %><div><dt>Источник</dt><dd><a class="estimate-price-link" href="<%= change.source.href %>" target="_blank" rel="noopener noreferrer"><%= change.sourceTitle || change.source.label %></a></dd></div><% } %>
+            </dl>
+            <% if (change.timeBasis === 'check-start') { %><p class="field-hint">Для этой записи сохранено время начала автоматической проверки.</p><% } %>
+          </article>
+        <% }); %>
+      </div>
+      <% if (nextBefore) { %><nav class="estimate-material-history-pages" aria-label="Страницы истории"><a class="btn btn-outline btn-small" href="/admin/estimate-catalog/<%= encodeURIComponent(entry.id) %>/history?before=<%= encodeURIComponent(nextBefore) %>">Предыдущие изменения</a></nav><% } %>
+    <% } %>
+  </main>
+</body>
+</html>

@@ -1,6 +1,7 @@
 node_modules/
 .env
 src/data/admin.json
+src/data/admin.json.*.tmp
 src/data/admin-sessions.json
 src/data/admin-sessions.json.*.tmp
 src/data/leads.json
@@ -16,5 +17,16 @@ src/data/estimate-units.json
 src/data/estimate-units.json.tmp
 src/data/estimate-catalog.json
 src/data/estimate-catalog.json.tmp
+src/data/estimate-catalog.json.*.tmp
+src/data/material-price-*.json
+src/data/material-price-*.json.*.tmp
+src/data/material-price-*.lock
+src/data/expenses.json
+src/data/expenses.json.*.tmp
+src/data/expenses-write.lock
+src/data/support-chat.json
+src/data/support-chat.json.*.tmp
+src/data/support-chat-write.lock
 public/uploads/*
+private/
 !public/uploads/.gitkeep

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: 'Договоры — Админка' }) %>
+  <link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/expenses.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'expenses', newRequestsCount }) %>
+  <main class="container admin-main expenses-main">
+    <div class="admin-section-header expenses-header"><div><h1 class="admin-section-title">Договоры</h1><p class="expenses-intro">Договоры с клиентами и связанные расходы.</p></div><a class="btn btn-accent btn-small" href="/admin/expenses/contracts/new">Добавить договор</a></div>
+    <%- include('../partials/expenses-nav', { active: 'contracts' }) %>
+    <% if (saved) { %><div class="alert alert-success" role="status">Договор сохранён.</div><% } %>
+    <% if (deleted) { %><div class="alert alert-success" role="status">Договор удалён.</div><% } %>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+    <form class="admin-card admin-upload-form expenses-contract-filters" method="GET" action="/admin/expenses/contracts">
+      <label>Поиск<input type="search" name="q" value="<%= filters.q || '' %>" placeholder="Номер, название или клиент"></label>
+      <label>Обращение клиента<select name="leadId"><option value="">Все обращения</option><% leads.forEach(function(lead) { %><option value="<%= lead.id %>"<%= String(filters.leadId) === String(lead.id) ? ' selected' : '' %>><%= lead.label || [lead.name || 'Без имени', lead.phone || lead.email].filter(Boolean).join(' — ') %></option><% }); %></select></label>
+      <div class="admin-form-actions"><button type="submit" class="btn btn-outline btn-small">Показать</button><a class="btn btn-ghost btn-small" href="/admin/expenses/contracts">Сбросить</a></div>
+    </form>
+    <div class="expenses-results-heading"><h2 class="expenses-section-title">Договоры</h2><span class="admin-section-count"><%= contracts.length %></span></div>
+    <% if (!contracts.length) { %><div class="admin-card expenses-empty"><p>Договоров не найдено.</p><p>Добавьте договор или измените параметры поиска.</p><a class="btn btn-outline btn-small" href="/admin/expenses/contracts/new<%= filters.leadId ? '?leadId=' + encodeURIComponent(filters.leadId) : '' %>">Добавить договор</a></div><% } %>
+    <div class="expenses-contract-list">
+      <% contracts.forEach(function(contract) { %>
+        <article class="admin-card expenses-contract-card">
+          <div class="expenses-contract-heading"><h3><a class="expenses-text-link" href="/admin/expenses/contracts/<%= encodeURIComponent(contract.id) %>/edit"><%= contract.label || [contract.number && '№ ' + contract.number, contract.title].filter(Boolean).join(' — ') %></a></h3><a class="btn btn-outline btn-small" href="/admin/expenses/contracts/<%= encodeURIComponent(contract.id) %>/edit">Редактировать</a></div>
+          <dl class="expenses-contract-meta">
+            <div><dt>Дата договора</dt><dd><%= dateLabel(contract.signedAt) %></dd></div>
+            <div><dt>Сумма договора</dt><dd><%= money(contract.amount) %></dd></div>
+            <div><dt>Клиент</dt><dd><a class="expenses-text-link" href="/admin/requests#request-<%= encodeURIComponent(contract.leadId) %>"><%= contract.leadName || 'Обращение клиента' %></a><% if (contract.leadPhone) { %><span class="expenses-block expenses-muted"><%= contract.leadPhone %></span><% } %></dd></div>
+            <div><dt>Расходы по договору</dt><dd><a class="expenses-text-link" href="/admin/expenses?contractId=<%= encodeURIComponent(contract.id) %>"><%= money(contract.expenseTotal || '0.00') %> · записей: <%= contract.expenseCount || 0 %></a></dd></div>
+          </dl>
+          <% if (contract.description) { %><p class="expenses-description-preview expenses-muted"><%= contract.description %></p><% } %>
+          <div class="expenses-contract-footer">
+            <% if (contract.file) { %><a class="expenses-file-link expenses-text-link" href="/admin/expenses/contracts/<%= encodeURIComponent(contract.id) %>/file">Скачать: <%= contract.file.originalName %></a><% } else { %><span class="field-hint">Файл не прикреплён.</span><% } %>
+            <form method="POST" action="/admin/expenses/contracts/<%= encodeURIComponent(contract.id) %>/delete" data-confirm-delete="Удалить договор «<%= contract.label || contract.title %>»?">
+              <input type="hidden" name="revision" value="<%= contract.revision %>"><button type="submit" class="btn btn-danger btn-small"<% if (contract.expenseCount) { %> disabled title="У договора есть связанные расходы"<% } %>>Удалить</button>
+            </form>
+          </div>
+          <% if (contract.expenseCount) { %><p class="field-hint expenses-zero-margin">Удалить договор можно после удаления или переноса связанных расходов.</p><% } %>
+        </article>
+      <% }); %>
+    </div>
+  </main>
+  <script src="/js/confirm-delete.js"></script>
+</body>
+</html>

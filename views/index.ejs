@@ -142,7 +142,7 @@
         <div class="advantages-grid">
           <% advantages.forEach(function(adv) { %>
             <div class="advantage-card">
-              <% if (adv.image) { %><img class="advantage-icon" src="<%= adv.image %>" alt="" loading="lazy"><% } %>
+              <% if (adv.image) { %><img class="advantage-icon" src="<%= adv.image %>" alt="" width="1200" height="900" loading="lazy" decoding="async"><% } %>
               <h3><%= adv.title %></h3>
               <p><%= adv.text %></p>
             </div>

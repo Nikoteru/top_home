@@ -45,6 +45,8 @@ if (!process.env.SESSION_SECRET) {
 const sessionStore = createSessionStore({ ttlMs: ADMIN_SESSION_TTL_MS });
 app.use(createAdminSession({ store: sessionStore, secret: sessionSecret, isProduction: IS_PRODUCTION }));
 
+app.use('/api/support-chat', require('./src/routes/supportChat').createPublicSupportChatRouter({ secret: sessionSecret, isProduction: IS_PRODUCTION }));
+
 app.use('/', publicRoutes);
 app.use('/admin', adminRoutes);
 

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: (entry.id ? 'Редактирование расхода' : 'Новый расход') + ' — Админка' }) %>
+  <link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/expenses.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'expenses', newRequestsCount }) %>
+  <% const canChooseCategory = categories.some((category) => !category.archived || String(category.id) === String(entry.categoryId)); %>
+  <main class="container admin-main expenses-main">
+    <div class="admin-section-header expenses-header"><h1 class="admin-section-title"><%= entry.id ? 'Редактирование расхода' : 'Новый расход' %></h1><a class="btn btn-outline btn-small" href="/admin/expenses">К расходам</a></div>
+    <%- include('../partials/expenses-nav', { active: 'expenses' }) %>
+    <% if (saved) { %><div class="alert alert-success" role="status">Расход сохранён.</div><% } %>
+    <% if (error) { %><div class="alert alert-error" role="alert" id="expense-error"><%= error %></div><% } %>
+    <% if (!canChooseCategory) { %><div class="admin-card expenses-empty expenses-gap"><p>Добавьте статью расхода, чтобы сохранить запись.</p><a class="btn btn-outline btn-small" href="/admin/expenses/categories">Статьи расходов</a></div><% } %>
+    <form class="admin-card admin-upload-form expenses-editor" method="POST" action="/admin/expenses<%= entry.id ? '/' + encodeURIComponent(entry.id) : '' %>"<% if (error) { %> aria-describedby="expense-error"<% } %>>
+      <% if (entry.id) { %><input type="hidden" name="revision" value="<%= entry.revision %>"><% } %>
+      <p class="field-hint expenses-zero-margin">Поля со знаком * обязательны.</p>
+      <label>Статья расхода *
+        <select name="categoryId" required>
+          <option value="" disabled<%= !entry.categoryId ? ' selected' : '' %>>Выберите статью</option>
+          <% if (entry.categoryId && !categories.some((category) => String(category.id) === String(entry.categoryId))) { %><option value="<%= entry.categoryId %>" selected>Статья не найдена</option><% } %>
+          <% categories.forEach(function(category) { const selected = String(entry.categoryId) === String(category.id); %><option value="<%= category.id %>"<%= selected ? ' selected' : '' %><%= category.archived && !selected ? ' disabled' : '' %>><%= category.title %><%= category.archived ? ' (в архиве)' : '' %></option><% }); %>
+        </select>
+      </label>
+      <div class="expenses-editor-grid">
+        <label>Дата расхода *<input type="date" name="date" value="<%= entry.date ?? today %>" required></label>
+        <label>Сумма, ₽ *<input type="text" name="amount" inputmode="decimal" autocomplete="off" value="<%= entry.amount || '' %>" placeholder="Например, 12500,50" required><span class="field-hint">Положительная сумма в рублях.</span></label>
+      </div>
+      <label>Договор
+        <select name="contractId"><option value="">Без договора</option><% if (entry.contractId && !contracts.some((contract) => String(contract.id) === String(entry.contractId))) { %><option value="<%= entry.contractId %>" selected>Договор не найден</option><% } %><% contracts.forEach(function(contract) { %><option value="<%= contract.id %>"<%= String(entry.contractId) === String(contract.id) ? ' selected' : '' %>><%= contract.label || [contract.number && '№ ' + contract.number, contract.title].filter(Boolean).join(' — ') %></option><% }); %></select>
+        <span class="field-hint">Необязательно. <a class="expenses-text-link" href="/admin/expenses/contracts">Договоры с клиентами</a></span>
+      </label>
+      <label>Описание<textarea name="description" rows="4" placeholder="За что и кому оплачен расход"><%= entry.description || '' %></textarea></label>
+      <div class="admin-form-actions"><button class="btn btn-accent btn-small" type="submit"<%= !canChooseCategory ? ' disabled' : '' %>><%= entry.id ? 'Сохранить изменения' : 'Добавить расход' %></button><a class="btn btn-ghost btn-small" href="/admin/expenses">Отмена</a></div>
+    </form>
+  </main>
+</body>
+</html>

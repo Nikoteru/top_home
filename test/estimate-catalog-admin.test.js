@@ -9,6 +9,7 @@ const ejs = require('ejs');
 const ExcelJS = require('exceljs');
 const { createFileEstimateCatalogStore } = require('../src/data/estimateCatalogStore');
 const { createFileEstimatesStore } = require('../src/data/estimatesStore');
+const { createFileMaterialPriceHistoryStore } = require('../src/data/materialPriceHistory');
 const { createEstimateCatalogRouter } = require('../src/routes/estimateCatalogAdmin');
 
 for (const role of ['admin', 'superadmin']) {
@@ -21,13 +22,14 @@ test(`${role} manages unit-linked works/materials, while imports and stale edits
   });
   const catalog = createFileEstimateCatalogStore(directory);
   const units = createFileEstimatesStore(directory);
+  const history = createFileMaterialPriceHistoryStore(directory);
   const app = express();
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '..', 'views'));
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use((req, res, next) => { const role = req.get('x-test-role'); req.session = { isAdmin: Boolean(role), adminRole: role }; next(); });
-  app.use('/admin/estimate-catalog', createEstimateCatalogRouter({ catalogStore: catalog, unitsStore: units }));
+  app.use('/admin/estimate-catalog', createEstimateCatalogRouter({ catalogStore: catalog, unitsStore: units, historyStore: history, actorResolver: async () => ({ type: 'user', id: 'catalog-test-user', username: 'catalog-' + role, role }) }));
   const server = app.listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve) => server.close(resolve)));
   await once(server, 'listening');
@@ -79,7 +81,7 @@ test(`${role} manages unit-linked works/materials, while imports and stale edits
   sheet.addRow([1, 'Балка', 'шт.', 12.3456, 2, 24.6912]);
   section('Работы'); sheet.addRow([1, 'Доставка', 'рейс', 2500, 1, 2500]);
   const buffer = await workbook.xlsx.writeBuffer();
-  const upload = (bytes, filename) => { const form = new FormData(); form.set('workbook', new Blob([bytes]), filename); return fetch(base + '/import', { method: 'POST', headers, body: form, redirect: 'manual' }); };
+  const upload = (bytes, filename) => { const form = new FormData(); form.set('workbook', new Blob([bytes]), filename); form.set('actor[username]', 'forged-import-user'); return fetch(base + '/import', { method: 'POST', headers, body: form, redirect: 'manual' }); };
   let response = await upload(buffer, 'Пример.xlsx');
   assert.equal(response.status, 303);
   assert.ok(response.headers.get('location').includes('created=2'));
@@ -89,6 +91,9 @@ test(`${role} manages unit-linked works/materials, while imports and stale edits
   assert.ok(response.headers.get('location').includes('created=0'));
   assert.equal(catalog.getCatalogEntries().length, 3);
   assert.equal(catalog.getCatalogEntries().find((entry) => entry.title === 'Балка').price, '12.3456');
+  const importedChanges = history.getPriceHistory(catalog.getCatalogEntries().find((entry) => entry.title === 'Балка').id);
+  assert.ok(importedChanges.some((entry) => entry.actor.username === 'catalog-' + role), 'XLSX history uses the server-resolved actor');
+  assert.ok(!importedChanges.some((entry) => entry.actor.username === 'forged-import-user'));
   assert.equal(units.getEstimateUnits().filter((unit) => unit.value === 'рейс').length, 1);
   const before = JSON.stringify(catalog.getCatalogEntries());
   assert.equal((await upload(Buffer.from('not a workbook'), 'Ошибка.xlsx')).status, 422);

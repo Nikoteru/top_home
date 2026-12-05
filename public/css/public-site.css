@@ -546,7 +546,7 @@ body { font-family: Manrope, 'Segoe UI', sans-serif; line-height: 1.55; }
 .advantages { background: var(--bg-soft); }
 .advantages-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 13px; }
 .advantage-card { padding: clamp(16px, 1.65vw, 25px); box-shadow: none; }
-.advantage-icon { width: 48px; height: 48px; margin-bottom: 15px; border-radius: 9px; }
+.advantage-icon { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; margin-bottom: 15px; border-radius: 12px; }
 .advantage-card h3 { font-size: 17px; line-height: 1.32; }
 .advantage-card p { font-size: 14px; }
 

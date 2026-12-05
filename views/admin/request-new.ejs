@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: 'Создать обращение — Админка' }) %>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/requests.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'requests', newRequestsCount }) %>
+
+  <main class="container admin-main requests-main">
+    <div class="admin-section-header admin-section-header--wide request-editor-header">
+      <h1 class="admin-section-title">Создать обращение</h1>
+      <a href="/admin/requests" class="btn btn-outline btn-small">К обращениям</a>
+    </div>
+
+    <% if (error) { %><div class="alert alert-error" role="alert" id="request-error"><%= error %></div><% } %>
+
+    <form method="POST" action="/admin/requests" class="admin-card admin-upload-form request-editor" aria-describedby="request-contact-hint<%= error ? ' request-error' : '' %>">
+      <p class="field-hint request-contact-hint" id="request-contact-hint">Укажите имя и хотя бы один способ связи: телефон или email. Обращение получит статус «Новая».</p>
+
+      <label>Имя *
+        <input type="text" name="name" value="<%= draft.name || '' %>" maxlength="200" autocomplete="name" required>
+      </label>
+
+      <div class="request-contacts-grid">
+        <label>Телефон
+          <input type="tel" name="phone" value="<%= draft.phone || '' %>" maxlength="50" autocomplete="tel" aria-describedby="request-contact-hint">
+        </label>
+        <label>Email
+          <input type="email" name="email" value="<%= draft.email || '' %>" maxlength="254" autocomplete="email" aria-describedby="request-contact-hint">
+        </label>
+      </div>
+
+      <label>Описание обращения
+        <textarea name="details" rows="5" maxlength="10000"><%= draft.details || '' %></textarea>
+        <span class="field-hint">Необязательно. Что нужно клиенту, пожелания и другие подробности.</span>
+      </label>
+
+      <label>Комментарий
+        <textarea name="comment" rows="4" maxlength="10000"><%= draft.comment || '' %></textarea>
+        <span class="field-hint">Необязательно. Внутренняя заметка по обращению.</span>
+      </label>
+
+      <div class="admin-form-actions">
+        <button type="submit" class="btn btn-accent btn-small">Создать обращение</button>
+        <a href="/admin/requests" class="btn btn-ghost btn-small">Отмена</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

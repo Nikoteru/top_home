@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: 'Расходы — Админка' }) %>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/expenses.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'expenses', newRequestsCount }) %>
+  <main class="container admin-main expenses-main">
+    <div class="admin-section-header expenses-header">
+      <div><h1 class="admin-section-title">Расходы</h1><p class="expenses-intro">Учёт платежей по статьям и договорам.</p></div>
+      <a class="btn btn-accent btn-small" href="/admin/expenses/new">Добавить расход</a>
+    </div>
+    <%- include('../partials/expenses-nav', { active: 'expenses' }) %>
+    <% if (saved) { %><div class="alert alert-success" role="status">Расход сохранён.</div><% } %>
+    <% if (deleted) { %><div class="alert alert-success" role="status">Расход удалён.</div><% } %>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+
+    <form class="admin-card admin-upload-form expenses-filters" method="GET" action="/admin/expenses">
+      <label class="expenses-filter-search">Поиск
+        <input type="search" name="q" value="<%= filters.q || '' %>" placeholder="Описание, статья, договор или клиент">
+      </label>
+      <label>Статья
+        <select name="categoryId"><option value="">Все статьи</option><% categories.forEach(function(category) { %><option value="<%= category.id %>"<%= String(filters.categoryId) === String(category.id) ? ' selected' : '' %>><%= category.title %><%= category.archived ? ' (в архиве)' : '' %></option><% }); %></select>
+      </label>
+      <label>Договор
+        <select name="contractId"><option value="">Все договоры</option><% contracts.forEach(function(contract) { %><option value="<%= contract.id %>"<%= String(filters.contractId) === String(contract.id) ? ' selected' : '' %>><%= contract.label || [contract.number && '№ ' + contract.number, contract.title].filter(Boolean).join(' — ') %></option><% }); %></select>
+      </label>
+      <label>Дата с<input type="date" name="dateFrom" value="<%= filters.dateFrom || '' %>"></label>
+      <label>Дата по<input type="date" name="dateTo" value="<%= filters.dateTo || '' %>"></label>
+      <div class="admin-form-actions"><button type="submit" class="btn btn-outline btn-small">Показать</button><a class="btn btn-ghost btn-small" href="/admin/expenses">Сбросить</a></div>
+    </form>
+
+    <div class="expenses-summary" aria-label="Итоги выбранных расходов"><span>Найдено расходов: <strong><%= totalCount %></strong></span><span>Сумма по фильтру: <strong><%= money(total) %></strong></span></div>
+    <% if (!expenses.length) { %>
+      <div class="admin-card expenses-empty"><p>Расходов не найдено.</p><p>Добавьте расход или измените параметры поиска.</p><a class="btn btn-outline btn-small" href="/admin/expenses/new">Добавить расход</a></div>
+    <% } else { %>
+      <div class="expenses-table-wrap"><table class="expenses-table">
+        <colgroup><col class="expenses-col-date"><col class="expenses-col-category"><col><col><col class="expenses-col-amount"><col class="expenses-col-actions"></colgroup>
+        <thead><tr><th scope="col">Дата</th><th scope="col">Статья</th><th scope="col">Договор / клиент</th><th scope="col">Описание</th><th scope="col" class="expenses-amount">Сумма</th><th scope="col"><span class="expenses-visually-hidden">Действия</span></th></tr></thead>
+        <tbody><% expenses.forEach(function(expense) { %>
+          <tr>
+            <td data-label="Дата"><%= dateLabel(expense.date) %></td>
+            <th scope="row" data-label="Статья"><%= expense.categoryTitle || '—' %></th>
+            <td data-label="Договор / клиент"><% if (expense.contractId) { %><a class="expenses-text-link" href="/admin/expenses/contracts/<%= encodeURIComponent(expense.contractId) %>/edit"><%= expense.contractLabel || 'Договор' %></a><% if (expense.leadName) { %><span class="expenses-muted expenses-block"><%= expense.leadName %></span><% } %><% } else { %>—<% } %></td>
+            <td data-label="Описание"><span class="expenses-description-preview"><%= expense.description || '—' %></span></td>
+            <td data-label="Сумма" class="expenses-amount"><strong><%= money(expense.amount) %></strong></td>
+            <td class="expenses-row-actions"><div class="expenses-actions">
+              <a class="btn btn-outline btn-small" href="/admin/expenses/<%= encodeURIComponent(expense.id) %>/edit">Редактировать</a>
+              <form method="POST" action="/admin/expenses/<%= encodeURIComponent(expense.id) %>/delete" data-confirm-delete="Удалить расход на <%= money(expense.amount) %> от <%= dateLabel(expense.date) %>?">
+                <input type="hidden" name="revision" value="<%= expense.revision %>"><button type="submit" class="btn btn-danger btn-small">Удалить</button>
+              </form>
+            </div></td>
+          </tr>
+        <% }); %></tbody>
+      </table></div>
+    <% } %>
+  </main>
+  <script src="/js/confirm-delete.js"></script>
+</body>
+</html>

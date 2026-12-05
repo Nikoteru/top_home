@@ -26,7 +26,7 @@ function fileStore(t) {
 // Models transaction rollback, unique provenance, FK rejection and conditional revision
 // updates. Unsupported SQL fails immediately so tests cannot silently skip a write.
 function fakePostgres({ ready = true } = {}) {
-  const db = { state: { ready, units: [unit], entries: [] }, queries: [], transactions: 0, failCatalogInsert: 0 };
+  const db = { state: { ready, units: [unit], entries: [], history: [] }, queries: [], transactions: 0, failCatalogInsert: 0, failAudit: false };
   db.query = async (sql, params = []) => {
     const query = sql.replace(/\s+/gu, ' ').trim();
     db.queries.push({ sql: query, params: structuredClone(params) });
@@ -36,6 +36,12 @@ function fakePostgres({ ready = true } = {}) {
       assert.match(query, /source_key text GENERATED ALWAYS AS .* STORED UNIQUE/u);
       db.state.ready = true;
       return { rows: [], rowCount: 0 };
+    }
+    if (query.startsWith('CREATE TABLE IF NOT EXISTS material_price_history')) return { rows: [], rowCount: 0 };
+    if (query.startsWith('INSERT INTO material_price_history ')) {
+      if (db.failAudit) throw new Error('injected unified audit failure');
+      if (db.state.history.some((entry) => entry.originKey === params[3])) return { rowCount: 0 };
+      db.state.history.push(structuredClone(params[4])); return { rowCount: 1 };
     }
     if (query.startsWith('LOCK TABLE ')) return { rows: [], rowCount: 0 };
     if (query === 'SELECT data FROM estimate_units ORDER BY position DESC, id') {
@@ -204,9 +210,20 @@ test('JSON import restores units when committing the catalog fails', async (t) =
   // Renaming a file over an existing directory fails on both Windows and POSIX.
   fs.mkdirSync(path.join(directory, 'estimate-catalog.json.tmp'));
   const before = fs.readFileSync(path.join(directory, 'estimate-units.json'), 'utf8');
-  assert.throws(() => store.importCatalogEntries([sourceRow(4, { unit: 'Новая единица' })], { apply: true }));
+  assert.throws(() => store.importCatalogEntries([sourceRow(4, { unit: 'Новая единица', type: 'work' })], { apply: true }));
   assert.equal(fs.readFileSync(path.join(directory, 'estimate-units.json'), 'utf8'), before);
   assert.equal(fs.existsSync(path.join(directory, 'estimate-catalog.json')), false);
+});
+
+test('Postgres manual/import audit failures roll back prices, revisions and newly created units', async () => {
+  const db = fakePostgres(); const store = createPostgresEstimateCatalogStore(db);
+  const created = await store.saveCatalogEntry(null, null, values);
+  const before = structuredClone(db.state);
+  db.failAudit = true;
+  await assert.rejects(store.saveCatalogEntry(created.id, 1, { ...values, price: '19.123456789123456789' }), /unified audit failure/u);
+  assert.deepEqual(db.state, before);
+  await assert.rejects(store.importCatalogEntries([sourceRow(8, { unit: 'new unit' })], { apply: true }), /unified audit failure/u);
+  assert.deepEqual(db.state, before);
 });
 
 test('additive schema matches new-install schema and declares a real units foreign key', () => {

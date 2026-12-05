@@ -1,0 +1,22 @@
+[Unit]
+Description=Ladoga verified material price refresh
+After=network-online.target ladoga-price-ollama.service
+Wants=network-online.target
+Requires=ladoga-price-ollama.service
+
+[Service]
+Type=oneshot
+User=top_home
+Group=top_home
+WorkingDirectory=/srv/top-home/current
+EnvironmentFile=/etc/top-home/environment
+ExecStart=/opt/top-home-node/bin/node /srv/top-home/current/scripts/update-material-prices.js --scheduled --apply
+Nice=15
+CPUQuota=30%
+MemoryMax=256M
+TimeoutStartSec=3h50min
+TimeoutStopSec=30s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

@@ -1,0 +1,30 @@
+[Unit]
+Description=Local-only free model for Ladoga material prices
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=top_home
+Group=top_home
+Environment=HOME=/var/lib/ladoga-ai
+Environment=OLLAMA_MODELS=/var/lib/ladoga-ai/models
+Environment=OLLAMA_HOST=127.0.0.1:11434
+Environment=OLLAMA_NO_CLOUD=1
+Environment=OLLAMA_NUM_PARALLEL=1
+Environment=OLLAMA_MAX_LOADED_MODELS=1
+Environment=OLLAMA_KEEP_ALIVE=30s
+ExecStart=/opt/ladoga-ollama/bin/ollama serve
+Restart=on-failure
+RestartSec=10
+Nice=15
+CPUQuota=45%
+MemoryMax=1000M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ladoga-ai
+
+[Install]
+WantedBy=multi-user.target

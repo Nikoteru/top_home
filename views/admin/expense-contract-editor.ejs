@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: (entry.id ? 'Редактирование договора' : 'Новый договор') + ' — Админка' }) %>
+  <link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/expenses.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'expenses', newRequestsCount }) %>
+  <main class="container admin-main expenses-main">
+    <div class="admin-section-header expenses-header"><h1 class="admin-section-title"><%= entry.id ? 'Редактирование договора' : 'Новый договор' %></h1><a class="btn btn-outline btn-small" href="/admin/expenses/contracts">К договорам</a></div>
+    <%- include('../partials/expenses-nav', { active: 'contracts' }) %>
+    <% if (saved) { %><div class="alert alert-success" role="status">Договор сохранён.</div><% } %>
+    <% if (error) { %><div class="alert alert-error" role="alert" id="expense-contract-error"><%= error %></div><% } %>
+    <% if (!leads.length) { %><div class="admin-card expenses-empty expenses-gap"><p>Для договора нужно обращение клиента.</p><p>Когда обращение появится в списке, его можно будет выбрать здесь.</p><a class="btn btn-outline btn-small" href="/admin/requests">Обращения</a></div><% } %>
+    <form class="admin-card admin-upload-form expenses-editor" method="POST" enctype="multipart/form-data" action="/admin/expenses/contracts<%= entry.id ? '/' + encodeURIComponent(entry.id) : '' %>"<% if (error) { %> aria-describedby="expense-contract-error"<% } %>>
+      <% if (entry.id) { %><input type="hidden" name="revision" value="<%= entry.revision %>"><% } %>
+      <p class="field-hint expenses-zero-margin">Поля со знаком * обязательны.</p>
+      <label>Обращение клиента *
+        <select name="leadId" required<%= !leads.length ? ' disabled' : '' %>>
+          <option value="" disabled<%= !entry.leadId ? ' selected' : '' %>>Выберите обращение</option>
+          <% if (entry.leadId && !leads.some((lead) => String(lead.id) === String(entry.leadId))) { %><option value="<%= entry.leadId %>" selected>Обращение не найдено</option><% } %>
+          <% leads.forEach(function(lead) { %><option value="<%= lead.id %>"<%= String(entry.leadId) === String(lead.id) ? ' selected' : '' %>><%= lead.label || [lead.name || 'Без имени', lead.phone || lead.email].filter(Boolean).join(' — ') %></option><% }); %>
+        </select>
+        <span class="field-hint"><a class="expenses-text-link" href="/admin/requests">Все обращения</a></span>
+      </label>
+      <label>Название договора *<input type="text" name="title" value="<%= entry.title || '' %>" placeholder="Например, Строительство дома" required></label>
+      <div class="expenses-editor-grid">
+        <label>Номер договора<input type="text" name="number" value="<%= entry.number || '' %>" placeholder="Номер или б/н"></label>
+        <label>Дата подписания *<input type="date" name="signedAt" value="<%= entry.signedAt ?? today %>" required></label>
+      </div>
+      <label>Сумма договора, ₽<input type="text" name="amount" inputmode="decimal" autocomplete="off" value="<%= entry.amount || '' %>" placeholder="Необязательно"></label>
+      <label>Описание<textarea name="description" rows="4"><%= entry.description || '' %></textarea></label>
+      <section class="expenses-file-section" aria-labelledby="contract-file-title">
+        <h2 id="contract-file-title" class="expenses-section-title">Файл договора</h2>
+        <% if (entry.file) { %>
+          <p><a class="expenses-file-link expenses-text-link" href="/admin/expenses/contracts/<%= encodeURIComponent(entry.id) %>/file"><%= entry.file.originalName %></a></p>
+          <label class="admin-checkbox"><input type="checkbox" name="removeFile" value="1"> Удалить прикреплённый файл</label>
+        <% } %>
+        <label><%= entry.file ? 'Заменить файл' : 'Прикрепить файл' %><input type="file" name="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+        <p class="field-hint">Необязательно. Один файл PDF, DOC или DOCX до 20 МБ. Если новый файл не выбран, текущий сохраняется.</p>
+      </section>
+      <div class="admin-form-actions"><button class="btn btn-accent btn-small" type="submit"<%= !leads.length ? ' disabled' : '' %>><%= entry.id ? 'Сохранить изменения' : 'Добавить договор' %></button><a class="btn btn-ghost btn-small" href="/admin/expenses/contracts">Отмена</a></div>
+    </form>
+  </main>
+</body>
+</html>

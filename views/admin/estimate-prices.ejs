@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('../partials/head-meta', { titleText: 'Обновление цен материалов — Админка' }) %>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/estimate-catalog.css">
+</head>
+<body class="admin-body">
+  <%- include('../partials/admin-header', { active: 'estimateCatalog', newRequestsCount }) %>
+  <%
+    const statuses = { running: 'Выполняется', completed: 'Завершено', partial: 'Завершено с замечаниями', failed: 'Ошибка', error: 'Ошибка', updated: 'Цена обновлена', unchanged: 'Без изменений', skipped: 'Пропущено', conflict: 'Позиция уже изменена' };
+    const reasons = { aborted: 'Проверка остановлена', no_sources: 'Не найдены источники', search_failed: 'Не удалось найти предложения', captcha: 'Сайт запросил проверку посетителя', no_verified_offers: 'Нет подтверждённых предложений', fetch_failed: 'Не удалось открыть источник', extract_failed: 'Не удалось подтвердить цену на странице', page_limit: 'Достигнут лимит страниц', unit_mismatch: 'Не совпадает единица измерения', region_mismatch: 'Не подтверждена Московская область', not_enough_sources: 'Недостаточно независимых источников', price_change_too_large: 'Изменение цены превышает допустимое', disabled: 'Автообновление выключено', archived: 'Позиция в архиве' };
+    const statusText = (value) => statuses[value] || value || 'Не указан';
+    const reasonText = (value) => reasons[value] || value;
+    const money = (value) => value === undefined || value === null || value === '' ? '—' : String(value) + ' ₽';
+  %>
+  <main class="container admin-main estimate-catalog-main">
+    <div class="admin-section-header estimate-catalog-header">
+      <div>
+        <h1 class="admin-section-title">Обновление цен материалов</h1>
+        <p class="estimate-catalog-intro">Московская область · ежедневно в 06:00, 10:00, 14:00 и 18:00 МСК</p>
+      </div>
+      <a href="/admin/estimate-catalog" class="btn btn-outline btn-small">К справочнику</a>
+    </div>
+
+    <% if (saved) { %><div class="alert alert-success" role="status">Настройки сохранены.</div><% } %>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %> <a href="/admin/estimate-catalog/prices">Обновить страницу</a></div><% } %>
+
+    <section class="admin-card estimate-prices-settings" aria-labelledby="price-settings-title">
+      <div class="estimate-catalog-results-heading">
+        <h2 id="price-settings-title" class="estimate-catalog-section-title">Настройки</h2>
+        <span class="estimate-price-status"><%= updatesEnabled ? 'Автообновление включено' : 'Автообновление выключено' %></span>
+      </div>
+      <p class="estimate-prices-help">Для обновления нужна минимальная подтверждённая цена на точный товар в единице измерения позиции. Проверяются предложения по Московской области: рубли, НДС включён, самовывоз. Доставка в цену не входит.</p>
+      <p class="estimate-prices-help">Используется бесплатная локальная модель через Ollama. Для проверок Ollama должна быть запущена на сервере, а выбранная модель — установлена.</p>
+      <% if (Array.isArray(settings.sourceDomains) && settings.sourceDomains.length) { %><p class="field-hint">Сайты поставщиков: <%= settings.sourceDomains.join(', ') %>.</p><% } %>
+      <form class="admin-upload-form estimate-prices-settings-form" method="POST" action="/admin/estimate-catalog/prices/settings">
+        <input type="hidden" name="revision" value="<%= settings.revision %>">
+        <label class="admin-checkbox"><input type="checkbox" name="enabled" value="1"<%= settings.enabled ? ' checked' : '' %>> Проверять цены автоматически по расписанию</label>
+        <label>Модель Ollama
+          <input type="text" name="model" value="<%= settings.model %>" maxlength="150" required autocomplete="off" spellcheck="false">
+        </label>
+        <div class="estimate-catalog-editor-grid">
+          <label>Минимум независимых источников
+            <input type="number" name="minSources" value="<%= settings.minSources %>" min="2" max="5" step="1" required>
+          </label>
+          <label>Максимальное изменение цены, %
+            <input type="number" name="maxChangePercent" value="<%= settings.maxChangePercent %>" min="5" max="200" step="0.1" required>
+          </label>
+          <label>Минимальная доля от медианной цены
+            <input type="number" name="minPriceToMedian" value="<%= settings.minPriceToMedian %>" min="0.5" max="1" step="0.01" required>
+            <span class="field-hint">Например, 0,65 — не принимать цену ниже 65% от середины найденных цен.</span>
+          </label>
+          <label>Материалов за одну проверку
+            <input type="number" name="maxMaterialsPerRun" value="<%= settings.maxMaterialsPerRun %>" min="1" max="1000" step="1" required>
+          </label>
+        </div>
+        <div class="admin-form-actions"><button type="submit" class="btn btn-accent btn-small">Сохранить настройки</button></div>
+      </form>
+    </section>
+
+    <section class="estimate-prices-section" aria-labelledby="price-runs-title">
+      <h2 class="estimate-catalog-section-title" id="price-runs-title">Последние проверки по расписанию</h2>
+      <% if (!runs.length) { %><p class="estimate-prices-help">Проверок пока нет. После запуска здесь появятся время, результат и причины пропусков.</p><% } %>
+      <div class="estimate-price-runs">
+        <% runs.forEach(function(run) { const counts = run.counts || {}; %>
+          <article class="admin-card estimate-price-run">
+            <div class="estimate-catalog-results-heading"><strong><%= priceTime(run.startedAt) %> МСК</strong><span class="estimate-price-status" data-status="<%= run.status %>"><%= statusText(run.status) %></span></div>
+            <p class="estimate-prices-help">Проверено: <%= counts.processed || 0 %> · обновлено: <%= counts.updated || 0 %> · без изменений: <%= counts.unchanged || 0 %> · пропущено: <%= counts.skipped || 0 %> · ошибок: <%= counts.errors || 0 %> · конфликтов: <%= counts.conflicts || 0 %></p>
+            <% if (run.finishedAt) { %><p class="field-hint">Завершено: <%= priceTime(run.finishedAt) %> МСК.</p><% } %>
+            <% if (run.error) { %><p class="estimate-price-reason"><%= run.error %></p><% } %>
+            <a class="estimate-price-link" href="/admin/estimate-catalog/prices?runId=<%= encodeURIComponent(run.id) %>#price-history">Результаты этой проверки</a>
+          </article>
+        <% }); %>
+      </div>
+    </section>
+
+    <section class="estimate-prices-section" id="price-history" aria-labelledby="price-history-title">
+      <h2 class="estimate-catalog-section-title" id="price-history-title">История по материалам</h2>
+      <form class="admin-card admin-upload-form estimate-price-history-filters" method="GET" action="/admin/estimate-catalog/prices">
+        <label>Материал
+          <select name="catalogId"><option value="">Все материалы</option><% materials.forEach(function(material) { %><option value="<%= material.id %>"<%= filters.catalogId === material.id ? ' selected' : '' %>><%= material.title %></option><% }); %></select>
+        </label>
+        <label>Проверка
+          <select name="runId"><option value="">Все проверки</option><% runs.forEach(function(run) { %><option value="<%= run.id %>"<%= filters.runId === run.id ? ' selected' : '' %>><%= priceTime(run.startedAt) %> МСК — <%= statusText(run.status) %></option><% }); %></select>
+        </label>
+        <div class="admin-form-actions"><button type="submit" class="btn btn-outline btn-small">Показать</button><a href="/admin/estimate-catalog/prices#price-history" class="btn btn-ghost btn-small">Сбросить</a></div>
+      </form>
+      <% if (!history.length) { %><p class="estimate-prices-help">По выбранным условиям записей нет.</p><% } %>
+      <div class="estimate-price-history">
+        <% history.forEach(function(check) { %>
+          <article class="admin-card estimate-price-check">
+            <div class="estimate-catalog-results-heading"><h3><%= check.title %></h3><span class="estimate-price-status" data-status="<%= check.status %>"><%= statusText(check.status) %></span></div>
+            <p class="field-hint"><%= priceTime(check.checkedAt) %> МСК</p>
+            <p class="estimate-price-change"><% if (check.status === 'updated') { %><span><%= money(check.oldPrice) %></span><span aria-hidden="true">→</span><strong><%= money(check.newPrice) %></strong><% } else { %><span>Цена до проверки:</span><strong><%= money(check.oldPrice) %></strong><% } %></p>
+            <% if (check.reason) { %><p class="estimate-price-reason"><%= reasonText(check.reason) %></p><% } %>
+            <% if (check.source) { %><p><a class="estimate-price-link" href="<%= check.source.href %>" target="_blank" rel="noopener noreferrer"><%= check.source.label %></a></p><% } %>
+            <% if (check.sources.length) { %>
+              <details class="estimate-price-sources"><summary>Источники: <%= check.sources.length %></summary>
+                <ul><% check.sources.forEach(function(source) { %>
+                  <li>
+                    <% if (source.link) { %><a class="estimate-price-link" href="<%= source.link.href %>" target="_blank" rel="noopener noreferrer"><%= source.title || source.supplier || source.link.label %></a><% } else { %><span><%= source.title || source.supplier || 'Ссылка на источник отсутствует' %></span><% } %>
+                    <span><%= money(source.price) %><% if (source.unit) { %> / <%= source.unit %><% } %></span>
+                    <% if (source.verified === true) { %><span class="field-hint">Данные подтверждены страницей поставщика.</span><% } %>
+                  </li>
+                <% }); %></ul>
+              </details>
+            <% } %>
+          </article>
+        <% }); %>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
