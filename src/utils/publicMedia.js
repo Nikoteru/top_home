@@ -1,5 +1,6 @@
 const { existsSync } = require('node:fs');
 const path = require('node:path');
+const { normalizeProjectPhotoSeasons, selectProjectPhotoCover } = require('./projectPhotoSeasons');
 
 const DEFAULT_PROJECT_COVER = '/images/placeholder-new.svg';
 const projectIllustrations = new Map([
@@ -43,15 +44,23 @@ function stageGallery(stage) {
   return photos.concat(examples);
 }
 
-function projectMedia(house) {
+function projectMedia(house, context = {}) {
   const gallery = [...new Set((Array.isArray(house.gallery) ? house.gallery : []).filter(availableImage))];
   const projectPhotos = gallery.filter((photo) => !samplePhoto.test(photo));
   const examplePhotos = gallery.filter((photo) => samplePhoto.test(photo));
   const savedCover = availableImage(house.image) ? house.image : DEFAULT_PROJECT_COVER;
   const illustration = projectIllustrations.get(savedCover);
   const usesPlaceholder = savedCover === DEFAULT_PROJECT_COVER || Boolean(illustration);
-  const cover = usesPlaceholder ? projectPhotos[0] || illustration || savedCover : savedCover;
-  const photos = [cover, ...[...projectPhotos, ...examplePhotos].filter((photo) => photo !== cover)];
+  const preferredCover = usesPlaceholder ? undefined : savedCover;
+  const candidates = [...new Set([preferredCover, ...projectPhotos].filter(Boolean))];
+  // Placeholder illustrations and legacy sample SVGs remain examples; they
+  // cannot displace a project's own rendering merely through a season label.
+  const seasonalPhotos = candidates.filter(photo => !samplePhoto.test(photo)
+    && photo !== DEFAULT_PROJECT_COVER && !projectIllustrations.has(photo));
+  const photoSeasons = normalizeProjectPhotoSeasons(house.photoSeasons, seasonalPhotos);
+  const now = context instanceof Date ? context : context?.now;
+  const cover = selectProjectPhotoCover(candidates, photoSeasons, { now, preferredCover }) || illustration || savedCover;
+  const photos = [cover, ...[...candidates, ...examplePhotos].filter((photo) => photo !== cover)];
   return { cover, photos, illustrated: cover === illustration, examplePhotos };
 }
 

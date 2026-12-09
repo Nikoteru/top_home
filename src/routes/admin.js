@@ -38,6 +38,7 @@ const { sameOrigin, equal } = require('../middleware/supportChatIdentity');
 const { ICONS, DEFAULT_ICON } = require('../data/calcIcons');
 const { normalizeHouseParameters, getHouseParameterFields } = require('../utils/houseParameters');
 const { DEFAULT_PROJECT_COVER, projectMedia, portfolioMedia, stageGallery } = require('../utils/publicMedia');
+const { normalizeProjectPhotoSeasons } = require('../utils/projectPhotoSeasons');
 const {
   HouseInclusionsError, getHouseInclusions, normalizeHouseInclusions, updateHouseInclusionStage,
 } = require('../utils/houseInclusions');
@@ -472,6 +473,7 @@ const CONTENT_PAGES = {
 
 async function renderContentPage(req, res, page, { error = null, status = 200 } = {}) {
   const content = await getContent();
+  if (page === 'houses' && !req.session.housePhotoCsrfToken) req.session.housePhotoCsrfToken = crypto.randomBytes(32).toString('base64url');
   res.status(status).render(CONTENT_PAGES[page], {
     content,
     estimateUnits: page === 'calculatorDirectory' ? await getEstimateUnits() : [],
@@ -487,6 +489,7 @@ async function renderContentPage(req, res, page, { error = null, status = 200 } 
     projectMedia,
     portfolioMedia,
     stageGallery,
+    housePhotoCsrfToken: page === 'houses' ? req.session.housePhotoCsrfToken : undefined,
   });
 }
 
@@ -798,6 +801,44 @@ router.post('/house/:id/estimate', requireAuth, asyncRoute(async (req, res) => {
   res.redirect(`/admin/houses?saved=1&open=${encodeURIComponent(house.id)}`);
 }));
 
+function housePhotoUrls(house) {
+  return [...new Set([house.image, ...(Array.isArray(house.gallery) ? house.gallery : [])]
+    .filter(photo => typeof photo === 'string' && photo))];
+}
+
+function cleanHousePhotoSeasons(house) {
+  const seasons = normalizeProjectPhotoSeasons(house.photoSeasons, housePhotoUrls(house));
+  if (Object.keys(seasons).length) house.photoSeasons = seasons;
+  else delete house.photoSeasons;
+}
+
+router.post('/house/:id/photo-seasons', requireAuth, sameOrigin, asyncRoute(async (req, res) => {
+  if (!equal(req.body?.csrfToken, req.session.housePhotoCsrfToken)) {
+    return res.status(403).send('Обновите страницу проектов перед сохранением.');
+  }
+  const content = await getContent();
+  const house = content.houses.find(entry => String(entry.id) === req.params.id);
+  if (!house) return res.sendStatus(404);
+  const photos = housePhotoUrls(house);
+  const count = req.body?.photoCount;
+  if (typeof count !== 'string' || !/^(?:0|[1-9]\d{0,3})$/u.test(count) || Number(count) !== photos.length) {
+    return renderContentPage(req, res, 'houses', { status: 409, error: 'Список фотографий изменился. Обновите страницу и выберите сезоны заново.' });
+  }
+  const values = {}, known = new Set(photos), seen = new Set();
+  for (let index = 0; index < photos.length; index++) {
+    const url = req.body['photoUrl' + index], season = req.body['photoSeason' + index];
+    if (typeof url !== 'string' || !known.has(url) || seen.has(url) || !['', 'summer', 'winter'].includes(season)) {
+      return renderContentPage(req, res, 'houses', { status: 422, error: 'Выберите сезон только для существующих изображений проекта.' });
+    }
+    seen.add(url);
+    if (season) values[url] = season;
+  }
+  house.photoSeasons = normalizeProjectPhotoSeasons(values, photos);
+  cleanHousePhotoSeasons(house);
+  await saveContent(content);
+  res.redirect(`/admin/houses?saved=1&open=${encodeURIComponent(house.id)}`);
+}));
+
 router.get('/house/:id/inclusions', requireAuth, asyncRoute(async (req, res) => {
   const { houses, stages } = await getContent();
   const house = houses.find((entry) => String(entry.id) === req.params.id);
@@ -890,9 +931,10 @@ router.post('/house/:id', requireAuth, withUpload(upload.single('image'), async 
   if (req.file) {
     house.image = `/uploads/${req.file.filename}`;
   }
+  cleanHousePhotoSeasons(house);
 
   await saveContent(content);
-  if (req.file) deleteUploadedImage(previousImage);
+  if (req.file && !housePhotoUrls(house).includes(previousImage)) deleteUploadedImage(previousImage);
   res.redirect('/admin/houses?saved=1');
 }));
 
@@ -910,6 +952,7 @@ router.post('/house/:id/gallery', requireAuth, withUpload(upload.array('images',
 
   if (!house.gallery) house.gallery = [];
   house.gallery.push(...req.files.map((f) => `/uploads/${f.filename}`));
+  cleanHousePhotoSeasons(house);
 
   await saveContent(content);
   res.redirect('/admin/houses?saved=1');
@@ -927,8 +970,9 @@ router.post('/house/:id/gallery/:index/delete', requireAuth, asyncRoute(async (r
   }
 
   const [removed] = house.gallery.splice(index, 1);
+  cleanHousePhotoSeasons(house);
   await saveContent(content);
-  deleteUploadedImage(removed);
+  if (!housePhotoUrls(house).includes(removed)) deleteUploadedImage(removed);
   res.redirect('/admin/houses?saved=1');
 }));
 

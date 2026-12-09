@@ -108,6 +108,34 @@
             </form>
           </div>
 
+          <% const seasonPhotos = Array.from(new Set([house.image].concat(house.gallery || []).filter(function(photo) { return typeof photo === 'string' && photo; }))); %>
+          <% if (seasonPhotos.length) { %>
+            <section class="admin-gallery-section">
+              <h4>Сезон изображений</h4>
+              <p class="field-hint">Необязательно: отметьте весенние и летние или осенние и зимние изображения. Сайт выберет обложку по текущему сезону. Если подходящей нет, покажет другой доступный вариант.</p>
+              <form method="POST" action="/admin/house/<%= encodeURIComponent(house.id) %>/photo-seasons" class="admin-upload-form">
+                <input type="hidden" name="csrfToken" value="<%= housePhotoCsrfToken %>">
+                <input type="hidden" name="photoCount" value="<%= seasonPhotos.length %>">
+                <div class="admin-gallery-grid">
+                  <% seasonPhotos.forEach(function(photo, photoIndex) { const season = house.photoSeasons && house.photoSeasons[photo]; %>
+                    <div class="admin-gallery-item">
+                      <img src="<%= photo %>" alt="<%= photo === house.image ? 'Главное изображение' : 'Изображение галереи' %> · <%= house.title %>">
+                      <input type="hidden" name="photoUrl<%= photoIndex %>" value="<%= photo %>">
+                      <label>Сезон изображения
+                        <select name="photoSeason<%= photoIndex %>">
+                          <option value="" <%= season !== 'summer' && season !== 'winter' ? 'selected' : '' %>>Не указан</option>
+                          <option value="summer" <%= season === 'summer' ? 'selected' : '' %>>Весна / лето</option>
+                          <option value="winter" <%= season === 'winter' ? 'selected' : '' %>>Осень / зима</option>
+                        </select>
+                      </label>
+                    </div>
+                  <% }); %>
+                </div>
+                <div class="admin-form-actions"><button type="submit" class="btn btn-accent btn-small">Сохранить сезоны</button></div>
+              </form>
+            </section>
+          <% } %>
+
           <div class="admin-gallery-section">
             <h4>Галерея (фото на странице дома)</h4>
             <% if (house.gallery && house.gallery.length > 0) { %>

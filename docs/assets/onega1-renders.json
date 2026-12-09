@@ -1,0 +1,118 @@
+{
+  "project": "Онега1",
+  "source": "Альбом Онега1.pdf",
+  "sourcePages": 34,
+  "geometryReferences": [
+    7,
+    8,
+    9,
+    10
+  ],
+  "seasons": {
+    "summer": "Весна и лето",
+    "winter": "Осень и зима; вечер, тёплое освещение, ели"
+  },
+  "assets": [
+    {
+      "season": "summer",
+      "view": 1,
+      "file": "/uploads/onega1-summer-1-v1.webp",
+      "referencePage": 7,
+      "mode": "built-in image_gen",
+      "prompt": "Use case: sketch-to-render.\nAsset type: premium real estate website project photo, single landscape 3:2 photograph.\nPrimary request: turn the attached CAD perspective of the specific Russian house Onega1 into an exceptionally realistic, beautiful architectural photograph in SUMMER. Reference image is authoritative geometry, not a suggestion. Keep this EXACT viewpoint: balcony facade at left/front and the long facade with transverse gable at right. Keep the entire building visible with modest breathing room, straight verticals, eye-level 28mm architectural lens.\nSubject invariants: two-storey house, horizontal rectangular glued laminated timber courses with exposed interlocking projecting square timber ends; recessed roof-covered balcony over a small covered terrace at the near corner, vertical timber railings and square timber support posts; original cross-gabled dark roof silhouette; every original window and door in its existing location and proportion, shaped upper gable windows. Preserve the asymmetric design and all wall offsets. Do not simplify to a generic chalet.\nMaterials: natural pale honey-oak toned glulam with subtle real grain and fine horizontal joints, dark warm grey window frames, dark graphite roof tiles, stone plinth with small muted natural stones. Physically plausible glass reflections and slight view into understated interiors.\nScene: beautifully maintained Moscow region garden in July, lush finely detailed lawn, restrained grasses and birch/pine woodland behind, natural stone approach path, no obstruction of the facade. Warm late afternoon sunlight with realistic soft shadows, gently luminous sky, elegant calm atmosphere. Photorealistic architectural editorial photography, refined color grading, detailed natural textures, no artificial over-sharpening, not a cartoon or CAD drawing.\nAvoid: any text, labels, watermark, border, people, cars, pool, extra porch, additional balcony, new windows, changed roof, round logs, mountains, exaggerated saturation. Produce one finished landscape image, not a sheet or collage.",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 662398,
+      "sha256": "3a7e9c05a5c65e419a4ae0bd6f6eb363b1a5868835feb444fb1b6b80111d3816"
+    },
+    {
+      "season": "summer",
+      "view": 2,
+      "file": "/uploads/onega1-summer-2-v1.webp",
+      "referencePage": 8,
+      "mode": "built-in image_gen",
+      "prompt": "Use case: sketch-to-render. Asset: single landscape 3:2 premium photorealistic architectural website image of Onega1 house.\nInput image 1 is the AUTHORITATIVE CAD geometry for this NEW viewpoint. Input image 2 is our approved SUMMER rendering of the SAME house from another angle and is the authoritative material, finish, landscaping and photographic quality reference.\nGenerate one exceptionally realistic SUMMER photograph, viewpoint: entrance on the RIGHT and the long facade with small transverse gable on the LEFT, balcony visible at the far left; match reference 1 angle exactly. Carefully transfer the exact architecture from image1, not the viewpoint from image2. The two references show the same house.\nPreserve every original window location, shape and count (including shaped gable windows), door, wall offset, exposed interlocking square timber ends, two-storey proportions, dark graphite tiled roof planes, balcony, entrance porch and stone plinth exactly as drawn. Do not copy a balcony to a facade that does not have one. No architectural redesign.\nMatch image2 pale honey natural glulam grain, dark warm grey windowframes, timber railings/supportposts, muted stone base, birch and pine garden setting, stone approach paths, grass and restrained planting. soft luminous late afternoon sunlight, physically correct shadows, refined color grading and realistic glass reflections. Entire building visible, straight verticals, eye-level 28mm architectural photograph, facade clearly readable. Premium architectural editorial quality, fine natural detail and atmospheric depth.\nAvoid text, logos, watermark, captions, drawing borders, people, cars, pools, mountains, plastic CGI surfaces, excessive saturation, added chimneys, altered roof, invented openings or extra terraces. Only one finished landscape photograph, no collage.",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 642950,
+      "sha256": "69fda147f94d6db715a288e10e39f3db2773abf547390b36bb98cc27558fc314"
+    },
+    {
+      "season": "summer",
+      "view": 3,
+      "file": "/uploads/onega1-summer-3-v1.webp",
+      "referencePage": 9,
+      "mode": "built-in image_gen",
+      "prompt": "Use case: sketch-to-render. Asset: single landscape 3:2 premium photorealistic architectural website image of Onega1 house.\nInput image 1 is the AUTHORITATIVE CAD geometry for this NEW viewpoint. Input image 2 is our approved SUMMER rendering of the SAME house from another angle and is the authoritative material, finish, landscaping and photographic quality reference.\nGenerate one exceptionally realistic SUMMER photograph, viewpoint: entrance gable facade on the LEFT and simpler long side wall with small window, tall narrow stair window and square window on the RIGHT; match reference 1 angle exactly. Carefully transfer the exact architecture from image1, not the viewpoint from image2. The two references show the same house.\nPreserve every original window location, shape and count (including shaped gable windows), door, wall offset, exposed interlocking square timber ends, two-storey proportions, dark graphite tiled roof planes, balcony, entrance porch and stone plinth exactly as drawn. Do not copy a balcony to a facade that does not have one. No architectural redesign.\nMatch image2 pale honey natural glulam grain, dark warm grey windowframes, timber railings/supportposts, muted stone base, birch and pine garden setting, stone approach paths, grass and restrained planting. clear beautiful summer morning with gentle sunlight, physically correct shadows, refined color grading and realistic glass reflections. Entire building visible, straight verticals, eye-level 28mm architectural photograph, facade clearly readable. Premium architectural editorial quality, fine natural detail and atmospheric depth.\nAvoid text, logos, watermark, captions, drawing borders, people, cars, pools, mountains, plastic CGI surfaces, excessive saturation, added chimneys, altered roof, invented openings or extra terraces. Only one finished landscape photograph, no collage.",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 702960,
+      "sha256": "1a2087cec153d0a771dc6060b9e90fc4656e4df4f0aa7afba38190073460d2ce"
+    },
+    {
+      "season": "summer",
+      "view": 4,
+      "file": "/uploads/onega1-summer-4-v1.webp",
+      "referencePage": 10,
+      "mode": "built-in image_gen",
+      "prompt": "Use case: sketch-to-render. Asset: single landscape 3:2 premium photorealistic architectural website image of Onega1 house.\nInput image 1 is the AUTHORITATIVE CAD geometry for this NEW viewpoint. Input image 2 is our approved SUMMER rendering of the SAME house from another angle and is the authoritative material, finish, landscaping and photographic quality reference.\nGenerate one exceptionally realistic SUMMER photograph, viewpoint: simpler long side wall on the LEFT and balcony facade on the RIGHT; match reference 1 angle exactly. Carefully transfer the exact architecture from image1, not the viewpoint from image2. The two references show the same house.\nPreserve every original window location, shape and count (including shaped gable windows), door, wall offset, exposed interlocking square timber ends, two-storey proportions, dark graphite tiled roof planes, balcony, entrance porch and stone plinth exactly as drawn. Do not copy a balcony to a facade that does not have one. No architectural redesign.\nMatch image2 pale honey natural glulam grain, dark warm grey windowframes, timber railings/supportposts, muted stone base, birch and pine garden setting, stone approach paths, grass and restrained planting. warm serene early evening summer sunlight, physically correct shadows, refined color grading and realistic glass reflections. Entire building visible, straight verticals, eye-level 28mm architectural photograph, facade clearly readable. Premium architectural editorial quality, fine natural detail and atmospheric depth.\nAvoid text, logos, watermark, captions, drawing borders, people, cars, pools, mountains, plastic CGI surfaces, excessive saturation, added chimneys, altered roof, invented openings or extra terraces. Only one finished landscape photograph, no collage.",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 631810,
+      "sha256": "393d692d18bbc08d5e240208871e916f78577972b8e7c4ac1301000ecd62d9db"
+    },
+    {
+      "season": "winter",
+      "view": 1,
+      "file": "/uploads/onega1-winter-1-v1.webp",
+      "referencePage": 7,
+      "mode": "built-in image_gen",
+      "prompt": "Use case: lighting-weather.\nAsset: single landscape 3:2 premium photorealistic architectural website image.\nEdit the attached approved SUMMER photograph of the Onega1 house into a stunning realistic WINTER photograph. This image is the edit target, keep the exact building and camera, all windows, doors, roof planes, balcony, entrance porch, interlocking rectangular glulam walls, trim, stone base, framing, and perspective UNCHANGED.\nChange the season only, with one explicitly requested landscaping change: REPLACE ALL BIRCH AND OTHER LEAFY TREES with beautiful realistic tall SPRUCE TREES, natural Russian fir forest. No birches and no bare deciduous trunks or branches anywhere. A winter Moscow region garden with snow-laden spruce branches, soft fresh white snow covering the lawn and planting, restrained natural snow on the graphite roof and balcony railings. Keep house facade clearly visible. Stone approach path neatly cleared with light traces of snow at edges. Fine believable snow texture and delicate shadows.\nLighting: golden low winter afternoon sun, gentle cool blue snow shadows, subtly warm interior windows. Keep honey natural timber finish and dark warm-grey frames. Photorealistic architectural editorial photograph, natural high-end finish, physically realistic materials and reflections. No Christmas decorations.\nAvoid any architecture change, additional windows or terrace, shifted roof, people, cars, text, watermarks, collage, mountains, birch trees, leafy trees, oversaturated colors. Produce just one finished landscape winter photograph.",
+      "lightingRevision": "Use case: lighting-weather.\nEdit target: the attached WINTER architectural photograph of Onega1 house.\nUser revision: ALL winter images must be in the EVENING with warm lighting. Make this image unmistakably evening at blue hour just after sunset, soft dusky deep-blue sky, no direct sunlight, no daytime appearance. Beautiful cozy warm 2700K illumination glowing naturally from interior windows, subtle tasteful warm porch light and softly illuminated timber facade. Warm amber wood against cool blue snow, controlled realistic exposure with no blown-out windows and every facade readable. Elegant premium architectural evening photography, calm atmospheric winter garden.\nSTRICT INVARIANTS: keep the exact building geometry, every window and door, all roof outlines, balcony/porch, timber construction, materials, viewpoint, lens, image composition, snow placement and garden layout unchanged. Keep only the snow-covered SPRUCE trees, no birch/deciduous trees. No string lights, Christmas ornaments or exaggerated facade lighting. Only change time of day and lighting. Keep landscape 3:2, one finished photograph, no text or watermark.",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 549868,
+      "sha256": "70ae2b3de188af2689c66150b5c16b1983357de69fc8cb7bb1fc3cf07ea16dc7"
+    },
+    {
+      "season": "winter",
+      "view": 2,
+      "file": "/uploads/onega1-winter-2-v1.webp",
+      "referencePage": 8,
+      "mode": "built-in image_gen",
+      "prompt": "Use case: lighting-weather.\nAsset: single landscape 3:2 premium photorealistic architectural website image.\nEdit the attached approved SUMMER photograph of the Onega1 house into a stunning realistic WINTER photograph. This image is the edit target, keep the exact building and camera, all windows, doors, roof planes, balcony, entrance porch, interlocking rectangular glulam walls, trim, stone base, framing, and perspective UNCHANGED.\nChange the season only, with one explicitly requested landscaping change: REPLACE ALL BIRCH AND OTHER LEAFY TREES with beautiful realistic tall SPRUCE TREES, natural Russian fir forest. No birches and no bare deciduous trunks or branches anywhere. A winter Moscow region garden with snow-laden spruce branches, soft fresh white snow covering the lawn and planting, restrained natural snow on the graphite roof and balcony railings. Keep house facade clearly visible. Stone approach path neatly cleared with light traces of snow at edges. Fine believable snow texture and delicate shadows.\nLighting: soft blue winter hour with subtle warm interior lighting, luminous muted sky, warm wood contrasts with snow. Keep honey natural timber finish and dark warm-grey frames. Photorealistic architectural editorial photograph, natural high-end finish, physically realistic materials and reflections. No Christmas decorations.\nAvoid any architecture change, additional windows or terrace, shifted roof, people, cars, text, watermarks, collage, mountains, birch trees, leafy trees, oversaturated colors. Produce just one finished landscape winter photograph.",
+      "lightingRevision": "Use case: lighting-weather.\nEdit target: the attached WINTER architectural photograph of Onega1 house.\nUser revision: ALL winter images must be in the EVENING with warm lighting. Make this image unmistakably evening at blue hour just after sunset, soft dusky deep-blue sky, no direct sunlight, no daytime appearance. Beautiful cozy warm 2700K illumination glowing naturally from interior windows, subtle tasteful warm porch light and softly illuminated timber facade. Warm amber wood against cool blue snow, controlled realistic exposure with no blown-out windows and every facade readable. Elegant premium architectural evening photography, calm atmospheric winter garden.\nSTRICT INVARIANTS: keep the exact building geometry, every window and door, all roof outlines, balcony/porch, timber construction, materials, viewpoint, lens, image composition, snow placement and garden layout unchanged. Keep only the snow-covered SPRUCE trees, no birch/deciduous trees. No string lights, Christmas ornaments or exaggerated facade lighting. Only change time of day and lighting. Keep landscape 3:2, one finished photograph, no text or watermark.",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 517650,
+      "sha256": "b1ad8ea02d0f2a65904564df41505632ff341255c7c62fb06064bccf660c1489"
+    },
+    {
+      "season": "winter",
+      "view": 3,
+      "file": "/uploads/onega1-winter-3-v1.webp",
+      "referencePage": 9,
+      "mode": "built-in image_gen",
+      "prompt": "Use case: lighting-weather.\nAsset: single landscape 3:2 premium photorealistic architectural website image.\nEdit the attached approved SUMMER photograph of the Onega1 house into a stunning realistic WINTER photograph. This image is the edit target, keep the exact building and camera, all windows, doors, roof planes, balcony, entrance porch, interlocking rectangular glulam walls, trim, stone base, framing, and perspective UNCHANGED.\nChange the season only, with one explicitly requested landscaping change: REPLACE ALL BIRCH AND OTHER LEAFY TREES with beautiful realistic tall SPRUCE TREES, natural Russian fir forest. No birches and no bare deciduous trunks or branches anywhere. A winter Moscow region garden with snow-laden spruce branches, soft fresh white snow covering the lawn and planting, restrained natural snow on the graphite roof and balcony railings. Keep house facade clearly visible. Stone approach path neatly cleared with light traces of snow at edges. Fine believable snow texture and delicate shadows.\nLighting: crisp pale winter morning sunlight, soft blue shadows, clear luminous sky. Keep honey natural timber finish and dark warm-grey frames. Photorealistic architectural editorial photograph, natural high-end finish, physically realistic materials and reflections. No Christmas decorations.\nAvoid any architecture change, additional windows or terrace, shifted roof, people, cars, text, watermarks, collage, mountains, birch trees, leafy trees, oversaturated colors. Produce just one finished landscape winter photograph.",
+      "lightingRevision": "Use case: lighting-weather.\nEdit target: the attached WINTER architectural photograph of Onega1 house.\nUser revision: ALL winter images must be in the EVENING with warm lighting. Make this image unmistakably evening at blue hour just after sunset, soft dusky deep-blue sky, no direct sunlight, no daytime appearance. Beautiful cozy warm 2700K illumination glowing naturally from interior windows, subtle tasteful warm porch light and softly illuminated timber facade. Warm amber wood against cool blue snow, controlled realistic exposure with no blown-out windows and every facade readable. Elegant premium architectural evening photography, calm atmospheric winter garden.\nSTRICT INVARIANTS: keep the exact building geometry, every window and door, all roof outlines, balcony/porch, timber construction, materials, viewpoint, lens, image composition, snow placement and garden layout unchanged. Keep only the snow-covered SPRUCE trees, no birch/deciduous trees. No string lights, Christmas ornaments or exaggerated facade lighting. Only change time of day and lighting. Keep landscape 3:2, one finished photograph, no text or watermark.",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 501418,
+      "sha256": "d0c9cbecb6257d2706d5eccb21b4b81faddf240f7682410502420bb7aa5d77e1"
+    },
+    {
+      "season": "winter",
+      "view": 4,
+      "file": "/uploads/onega1-winter-4-v1.webp",
+      "referencePage": 10,
+      "mode": "built-in image_gen",
+      "prompt": "Use case: lighting-weather.\nAsset: single landscape 3:2 premium photorealistic architectural website image.\nEdit the attached approved SUMMER photograph of the Onega1 house into a stunning realistic WINTER photograph. This image is the edit target, keep the exact building and camera, all windows, doors, roof planes, balcony, entrance porch, interlocking rectangular glulam walls, trim, stone base, framing, and perspective UNCHANGED.\nChange the season only, with one explicitly requested landscaping change: REPLACE ALL BIRCH AND OTHER LEAFY TREES with beautiful realistic tall SPRUCE TREES, natural Russian fir forest. No birches and no bare deciduous trunks or branches anywhere. A winter Moscow region garden with snow-laden spruce branches, soft fresh white snow covering the lawn and planting, restrained natural snow on the graphite roof and balcony railings. Keep house facade clearly visible. Stone approach path neatly cleared with light traces of snow at edges. Fine believable snow texture and delicate shadows.\nLighting: golden low winter afternoon sun, gentle cool blue snow shadows, subtly warm interior windows. Keep honey natural timber finish and dark warm-grey frames. Photorealistic architectural editorial photograph, natural high-end finish, physically realistic materials and reflections. No Christmas decorations.\nAvoid any architecture change, additional windows or terrace, shifted roof, people, cars, text, watermarks, collage, mountains, birch trees, leafy trees, oversaturated colors. Produce just one finished landscape winter photograph.",
+      "lightingRevision": "Use case: lighting-weather.\nEdit target: the attached WINTER architectural photograph of Onega1 house.\nUser revision: ALL winter images must be in the EVENING with warm lighting. Make this image unmistakably evening at blue hour just after sunset, soft dusky deep-blue sky, no direct sunlight, no daytime appearance. Beautiful cozy warm 2700K illumination glowing naturally from interior windows, subtle tasteful warm porch light and softly illuminated timber facade. Warm amber wood against cool blue snow, controlled realistic exposure with no blown-out windows and every facade readable. Elegant premium architectural evening photography, calm atmospheric winter garden.\nSTRICT INVARIANTS: keep the exact building geometry, every window and door, all roof outlines, balcony/porch, timber construction, materials, viewpoint, lens, image composition, snow placement and garden layout unchanged. Keep only the snow-covered SPRUCE trees, no birch/deciduous trees. No string lights, Christmas ornaments or exaggerated facade lighting. Only change time of day and lighting. Keep landscape 3:2, one finished photograph, no text or watermark.",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 547548,
+      "sha256": "34c5dc4ca6e9ab347cc6982810086de7ab91abbb010e582c80ffe02ff8770a66"
+    }
+  ],
+  "sourceSha256": "5a321424848dde8cf0803e8d32e4fde507294f269d97b8c2687b7c973b6e8d20"
+}
