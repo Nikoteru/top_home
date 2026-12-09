@@ -1,8 +1,7 @@
 [Unit]
 Description=Ladoga verified material price refresh
 After=network-online.target ladoga-price-ollama.service
-Wants=network-online.target
-Requires=ladoga-price-ollama.service
+Wants=network-online.target ladoga-price-ollama.service
 
 [Service]
 Type=oneshot

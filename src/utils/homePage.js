@@ -35,7 +35,7 @@ function getHomePage(content) {
   return {
     hero: { ...hero, title: normalizeHeroTitle(hero.title), image: illustrated ? '/images/site/hero.webp' : hero.image, illustrated },
     headings: getHomeHeadings(content),
-    projects: content.houses.filter((house) => house.showOnHome !== false),
+    projects: content.houses.filter((house) => house.showOnHome !== false).slice(0, 4),
     stages: (content.stages || []).slice(0, 4).map((stage) => ({
       id: stage.id,
       title: stage.title,

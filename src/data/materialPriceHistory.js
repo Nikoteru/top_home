@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const database = require('./database');
+const { normalizeMaterialPriceConversion } = require('../utils/materialPriceConversion');
 
 const HISTORY_FILE = 'material-price-history.json';
 const JOURNAL_FILE = 'material-price-transaction.json';
@@ -68,15 +69,26 @@ function normalizeEvent(event) {
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error('История принимает только HTTPS-источники.');
     saved.sourceUrl = url.href;
   }
+  if (saved.actor.type === 'robot' && event.taxStatus !== undefined) {
+    if (!['included', 'not-stated'].includes(event.taxStatus)) throw new Error('Некорректная отметка НДС в истории цены.');
+    saved.taxStatus = event.taxStatus;
+  }
+  if (saved.actor.type === 'robot' && event.conversion !== undefined) {
+    const conversion = normalizeMaterialPriceConversion(event.conversion);
+    if (!conversion) throw new Error('Некорректные данные пересчёта цены в истории.');
+    saved.conversion = conversion;
+  }
   return saved;
 }
-function buildPriceHistoryEvent({ current, saved, actor, unitValue = '', oldUnitValue = '', changedAt = new Date().toISOString(), reason, sourceUrl, sourceTitle, runId, originKey }) {
+function buildPriceHistoryEvent({ current, saved, actor, unitValue = '', oldUnitValue = '', changedAt = new Date().toISOString(), reason, sourceUrl, sourceTitle, runId, originKey, conversion, taxStatus }) {
   if (saved.type !== 'material') return null;
   const oldPrice = current?.type === 'material' ? current.price ?? '' : '';
   if (priceKey(oldPrice) === priceKey(saved.price)) return null;
   return normalizeEvent({ catalogId: saved.id, changedAt, oldPrice, newPrice: saved.price ?? '', actor, catalogTitle: saved.title,
     unitId: saved.unitId, unitValue, catalogRevision: saved.revision, oldUnitId: current?.unitId ?? '', oldUnitValue,
     oldType: current?.type ?? '', newType: saved.type, reason, sourceUrl, sourceTitle, runId,
+    ...(conversion !== undefined ? { conversion } : {}),
+    ...(taxStatus !== undefined ? { taxStatus } : {}),
     originKey: originKey || `catalog:${saved.id}:revision:${saved.revision}` });
 }
 async function insertHistory(client, event, { allowExisting = false } = {}) {
@@ -158,11 +170,29 @@ function historyRows(entries, catalogId, options) {
     || (options.id && entry.changedAt === options.time && entry.id < options.id)))
     .sort((a, b) => a.changedAt < b.changedAt ? 1 : a.changedAt > b.changedAt ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0).slice(0, options.limit);
 }
+function requestedCatalogIds(values) {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.filter(value => typeof value === 'string' && value.trim() && value.length <= 200
+    && !/[\u0000-\u001f]/u.test(value)).map(value => value.trim()))];
+}
+function actualPriceChange(event) {
+  try { return priceKey(event.oldPrice) !== priceKey(event.newPrice); } catch { return false; }
+}
+function latestHistoryRows(entries, ids) {
+  const wanted = new Set(ids), latest = new Map();
+  for (const event of entries) {
+    if (!object(event) || !wanted.has(event.catalogId) || !actualPriceChange(event)) continue;
+    const previous = latest.get(event.catalogId);
+    if (!previous || event.changedAt > previous.changedAt || event.changedAt === previous.changedAt && event.id > previous.id) latest.set(event.catalogId, event);
+  }
+  return ids.filter(id => latest.has(id)).map(id => latest.get(id));
+}
 function backfillEvent(check, run) {
   if (check.status !== 'updated' || run?.mode !== 'apply' || priceKey(check.oldPrice) === priceKey(check.newPrice)) return null;
   return normalizeEvent({ catalogId: check.catalogId, changedAt: check.checkedAt, oldPrice: check.oldPrice ?? '', newPrice: check.newPrice ?? '',
     actor: ROBOT_ACTOR, catalogTitle: check.catalogTitle ?? '', unitId: check.unitId ?? '', unitValue: check.unitValue ?? '',
     catalogRevision: check.catalogRevision ?? null, runId: run.id, sourceUrl: check.sourceUrl, sourceTitle: check.sourceTitle,
+    ...(check.conversion !== undefined ? { conversion: check.conversion } : {}),
     originKey: `check:${check.id}`, timeBasis: 'check-start', reason: 'Перенесено из журнала автообновления; указано время начала проверки.' });
 }
 function createFileMaterialPriceHistoryStore(directory) {
@@ -170,6 +200,11 @@ function createFileMaterialPriceHistoryStore(directory) {
     const options = cursorOptions(args); if (!options) return [];
     recoverMaterialPriceTransaction(directory);
     return historyRows(readFileHistory(directory), catalogId, options);
+  }
+  function getLatestPriceChanges(catalogIds) {
+    const ids = requestedCatalogIds(catalogIds); if (!ids.length) return [];
+    recoverMaterialPriceTransaction(directory);
+    return latestHistoryRows(readFileHistory(directory), ids);
   }
   function migratePriceHistory({ apply = false } = {}) {
     const perform = () => {
@@ -185,7 +220,7 @@ function createFileMaterialPriceHistoryStore(directory) {
     };
     return apply ? withFilePriceWrite(directory, perform) : perform();
   }
-  return { getPriceHistory, migratePriceHistory, ensureHistorySchema: async () => ({ ready: true }) };
+  return { getPriceHistory, getLatestPriceChanges, migratePriceHistory, ensureHistorySchema: async () => ({ ready: true }) };
 }
 const ensureHistorySchema = (client) => client.query(fs.readFileSync(schemaFile, 'utf8'));
 function createPostgresMaterialPriceHistoryStore(db) {
@@ -196,6 +231,22 @@ function createPostgresMaterialPriceHistoryStore(db) {
       AND ($2::timestamptz IS NULL OR changed_at < $2 OR ($3::text IS NOT NULL AND changed_at = $2 AND id < $3))
       ORDER BY changed_at DESC, id DESC LIMIT $4`, [catalogId, options.time, options.id, options.limit]);
     return result.rows.map(({ data }) => data);
+  }
+  async function getLatestPriceChanges(catalogIds) {
+    const ids = requestedCatalogIds(catalogIds); if (!ids.length || !await exists(db)) return [];
+    const result = await db.query(`SELECT DISTINCT ON (catalog_id) catalog_id, data FROM material_price_history
+      WHERE catalog_id = ANY($1::text[]) AND CASE WHEN
+        (NOT (data ? 'oldPrice') OR jsonb_typeof(data->'oldPrice') = 'string')
+        AND (NOT (data ? 'newPrice') OR jsonb_typeof(data->'newPrice') = 'string')
+        AND length(COALESCE(data->>'oldPrice', '')) <= 100 AND length(COALESCE(data->>'newPrice', '')) <= 100
+        AND COALESCE(data->>'oldPrice', '') ~ '^([0-9]+([.,][0-9]+)?)?$'
+        AND COALESCE(data->>'newPrice', '') ~ '^([0-9]+([.,][0-9]+)?)?$'
+      THEN NULLIF(replace(data->>'oldPrice', ',', '.'), '')::numeric
+        IS DISTINCT FROM NULLIF(replace(data->>'newPrice', ',', '.'), '')::numeric
+      ELSE false END
+      ORDER BY catalog_id, changed_at DESC, id DESC`, [ids]);
+    const latest = new Map(result.rows.map(({ catalog_id, data }) => [catalog_id, data]));
+    return ids.filter(id => latest.has(id)).map(id => latest.get(id));
   }
   function migratePriceHistory({ apply = false } = {}) {
     return db.transaction(async (client) => {
@@ -219,7 +270,7 @@ function createPostgresMaterialPriceHistoryStore(db) {
       return { applied: apply, eligible, inserted, pending: apply ? 0 : pending, skipped: eligible - pending, invalid };
     });
   }
-  return { getPriceHistory, migratePriceHistory, ensureHistorySchema: () => db.transaction(async (client) => { await ensureHistorySchema(client); return { ready: true }; }) };
+  return { getPriceHistory, getLatestPriceChanges, migratePriceHistory, ensureHistorySchema: () => db.transaction(async (client) => { await ensureHistorySchema(client); return { ready: true }; }) };
 }
 const store = database.enabled ? createPostgresMaterialPriceHistoryStore(database) : createFileMaterialPriceHistoryStore(__dirname);
 module.exports = { ...store, ROBOT_ACTOR, createFileMaterialPriceHistoryStore, createPostgresMaterialPriceHistoryStore,

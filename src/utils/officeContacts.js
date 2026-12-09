@@ -21,14 +21,12 @@ const CONTACT_FIELDS = {
 };
 
 const REQUISITE_FIELDS = {
-  companyName: { label: 'Наименование организации', max: 300 },
+  fullName: { label: 'ФИО получателя', max: 300 },
   inn: { label: 'ИНН', max: 20 },
-  kpp: { label: 'КПП', max: 20 },
-  ogrn: { label: 'ОГРН', max: 30 },
-  legalAddress: { label: 'Юридический адрес', max: 1000 },
+  address: { label: 'Адрес для корреспонденции', max: 1000 },
   bankName: { label: 'Банк', max: 300 },
   bik: { label: 'БИК', max: 20 },
-  account: { label: 'Расчётный счёт', max: 40 },
+  account: { label: 'Счёт получателя', max: 40 },
   correspondentAccount: { label: 'Корреспондентский счёт', max: 40 },
   description: { label: 'Дополнение к реквизитам', max: 3000 },
 };
@@ -108,7 +106,7 @@ function getOfficeContacts(content) {
   const requisites = isRecord(contacts.requisites) ? contacts.requisites : {};
   office.requisites = Object.fromEntries(Object.keys(REQUISITE_FIELDS).map((field) => [field, readText(requisites[field])]));
   office.requisitesRows = Object.entries(REQUISITE_FIELDS)
-    .filter(([field]) => !['companyName', 'description'].includes(field) && office.requisites[field])
+    .filter(([field]) => !['fullName', 'description'].includes(field) && office.requisites[field])
     .map(([field, { label }]) => ({ label, value: office.requisites[field] }));
 
   const location = office.coordinatesLabel || office.address;
@@ -151,7 +149,7 @@ function normalizeOfficeContacts(body, previousContacts) {
     next.directionsUrl = url;
   }
   if (Object.hasOwn(body, 'requisites')) {
-    if (!isRecord(body.requisites)) throw new OfficeContactsValidationError('Проверьте реквизиты организации.');
+    if (!isRecord(body.requisites)) throw new OfficeContactsValidationError('Проверьте реквизиты физического лица.');
     next.requisites = isRecord(previous.requisites) ? { ...previous.requisites } : {};
     for (const [field, limits] of Object.entries(REQUISITE_FIELDS)) {
       if (Object.hasOwn(body.requisites, field)) next.requisites[field] = postedText(body.requisites[field], limits);

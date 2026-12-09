@@ -1,0 +1,8 @@
+<span class="estimate-price-last-change" aria-label="Последнее изменение цены">
+  <% if (change) { %>
+    <span>Изменил цену: <strong><%= change.author %></strong></span>
+    <time datetime="<%= change.changedAt %>"><%= change.time %> МСК</time>
+  <% } else { %>
+    <span>Нет записи об изменении цены</span>
+  <% } %>
+</span>

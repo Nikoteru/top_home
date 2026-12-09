@@ -84,6 +84,71 @@ function fakePostgres({ ready = true } = {}) {
 }
 
 for (const backend of ['json', 'postgres']) {
+  test(`${backend}: a physical roll keeps its area restriction through saving and legacy editing`, async (t) => {
+    const db = backend === 'postgres' ? fakePostgres() : null;
+    const { store } = db ? { store: createPostgresEstimateCatalogStore(db) } : fileStore(t);
+    const created = await store.saveCatalogEntry(null, null, { ...values,
+      priceTracking: { enabled: true, sourceUrls: [], packageSizeValue: '70', packageSizeUnits: ['кв. м'] } });
+    assert.equal(created.revision, 1);
+    assert.deepEqual((await store.getCatalogEntries())[0].priceTracking.packageSizeUnits, ['м²']);
+    assert.equal((await store.saveCatalogEntry(created.id, 1, { ...values })).revision, 2);
+    const current = (await store.getCatalogEntries())[0];
+    assert.equal(current.unitId, '1'); assert.equal(current.price, values.price);
+    assert.equal(current.priceTracking.packageSizeValue, '70');
+    for (const packageSizeUnits of [['м²', 'м2'], ['м3'], ['рулон'], ['м²', null]]) {
+      const rejected = await store.saveCatalogEntry(created.id, 2, { ...values,
+        priceTracking: { packageSizeValue: '70', packageSizeUnits } });
+      assert.equal(rejected.status, 422);
+      assert.deepEqual((await store.getCatalogEntries())[0], current);
+    }
+  });
+
+  test(`${backend}: package quantity is canonical, optional and preserved by legacy forms`, async (t) => {
+    const db = backend === 'postgres' ? fakePostgres() : null;
+    const data = db ? { store: createPostgresEstimateCatalogStore(db) } : fileStore(t);
+    const { store } = data;
+    const created = await store.saveCatalogEntry(null, null, { ...values,
+      priceTracking: { enabled: true, packageQuantity: ' 000006 ', sourceUrls: [] } });
+    assert.equal(created.revision, 1);
+    let current = (await store.getCatalogEntries())[0];
+    assert.equal(current.priceTracking.packageQuantity, '6');
+    current.priceObservation = { sourceUrl: 'https://supplier.ru/product', checkedAt: '2026-12-07T06:00:00.000Z' };
+    if (db) db.state.entries[0] = structuredClone(current);
+    else fs.writeFileSync(path.join(data.directory, 'estimate-catalog.json'), JSON.stringify([current]));
+    assert.equal((await store.saveCatalogEntry(created.id, 1, { ...values, priceTracking: { query: 'legacy search' } })).revision, 2);
+    current = (await store.getCatalogEntries())[0];
+    assert.equal(current.priceTracking.packageQuantity, '6'); assert.ok(current.priceObservation);
+    for (const packageQuantity of ['0', '-1', '1.5', '1000001', '1e3', true, null, {}, ['6'], '<script>quantity()</script>']) {
+      assert.equal((await store.saveCatalogEntry(created.id, 2, { ...values, priceTracking: { packageQuantity } })).status, 422, JSON.stringify(packageQuantity));
+    }
+    assert.equal((await store.saveCatalogEntry(created.id, 2, { ...values, priceTracking: { packageQuantity: 12 } })).revision, 3);
+    current = (await store.getCatalogEntries())[0];
+    assert.equal(current.priceTracking.packageQuantity, '12');
+    assert.equal(current.priceObservation, undefined, 'changed package basis invalidates prior source provenance');
+    assert.equal((await store.saveCatalogEntry(created.id, 3, { ...values, priceTracking: { packageQuantity: '' } })).revision, 4);
+    assert.equal((await store.getCatalogEntries())[0].priceTracking.packageQuantity, undefined);
+  });
+
+  test(`${backend}: curated price identity validates and survives legacy or partial tracking edits`, async (t) => {
+    const db = backend === 'postgres' ? fakePostgres() : null;
+    const store = db ? createPostgresEstimateCatalogStore(db) : fileStore(t).store;
+    const priceTracking = { enabled: true, matchTitle: '  Брус 200х150х6000 сорт 1  ', query: 'Брус купить', sourceUrls: ['https://shop.ru/timber'] };
+    const created = await store.saveCatalogEntry(null, null, { ...values, priceTracking });
+    assert.equal(created.revision, 1);
+    const tracking = { ...priceTracking, matchTitle: priceTracking.matchTitle.trim() };
+    assert.deepEqual((await store.getCatalogEntries())[0].priceTracking, tracking);
+    assert.equal((await store.saveCatalogEntry(created.id, 1, { ...values, category: 'Кровля' })).revision, 2);
+    assert.deepEqual((await store.getCatalogEntries())[0].priceTracking, tracking);
+    assert.equal((await store.saveCatalogEntry(created.id, 2, { ...values, priceTracking: { query: 'Новый поиск' } })).revision, 3);
+    assert.deepEqual((await store.getCatalogEntries())[0].priceTracking, { ...tracking, query: 'Новый поиск' });
+    for (const matchTitle of ['x'.repeat(501), { title: 'Поддельный товар' }, 12, null, 'Брус\u0001']) {
+      assert.equal((await store.saveCatalogEntry(created.id, 3, { ...values, priceTracking: { matchTitle } })).status, 422);
+    }
+    assert.equal((await store.getCatalogEntries())[0].revision, 3);
+    assert.equal((await store.saveCatalogEntry(created.id, 3, { ...values, priceTracking: { matchTitle: '' } })).revision, 4);
+    assert.equal((await store.getCatalogEntries())[0].priceTracking.matchTitle, '');
+  });
+
   test(`${backend}: required unit FK, decimal precision, revision conflict and archive`, async (t) => {
     const db = backend === 'postgres' ? fakePostgres() : null;
     const store = db ? createPostgresEstimateCatalogStore(db) : fileStore(t).store;

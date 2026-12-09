@@ -1,0 +1,10 @@
+<% if (conversion && typeof conversion === 'object' && !Array.isArray(conversion)) { %>
+  <dl class="estimate-material-history-details estimate-price-conversion">
+    <div><dt>Исходная цена поставщика</dt><dd><%= conversion.sourcePrice %> ₽ / <%= conversion.sourceUnit %><% if (conversion.supplierUnit && conversion.supplierUnit !== conversion.sourceUnit) { %> <span class="field-hint">На сайте: <%= conversion.supplierUnit %>.</span><% } %></dd></div>
+    <div><dt>Пересчёт</dt><dd><%= conversion.formula %></dd></div>
+    <div><dt>Цена после пересчёта</dt><dd><%= price %> ₽ / <%= conversion.targetUnit %></dd></div>
+    <% if (conversion.coverage) { %>
+      <div><dt>Расход покрытия</dt><dd><%= conversion.coverage.m2PerLitre %> м²/л, <%= conversion.coverage.layers %> слой; <a href="<%= conversion.coverage.sourceUrl %>" target="_blank" rel="noopener noreferrer">технические данные производителя</a></dd></div>
+    <% } %>
+  </dl>
+<% } %>

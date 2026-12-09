@@ -1,10 +1,10 @@
-const SITE_NAME = 'Ладога';
-const DEFAULT_HERO_TITLE = 'Современные дома «Ладога»';
+const SITE_NAME = 'Флоэма';
+const DEFAULT_HERO_TITLE = `Современные дома «${SITE_NAME}»`;
 const DEFAULT_PROJECTS_HEADING = 'Проекты домов';
 
 function replaceLegacyBrand(value) {
   return typeof value === 'string'
-    ? value.replace(/Топ[\s‐‑–—-]*5[\s‐‑–—-]*Домов/giu, SITE_NAME)
+    ? value.replace(/Топ[\s‐‑–—-]*5[\s‐‑–—-]*Домов|Ладога|Онега/giu, SITE_NAME)
     : '';
 }
 

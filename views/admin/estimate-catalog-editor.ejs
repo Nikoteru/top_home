@@ -63,6 +63,10 @@
         </label>
       </div>
 
+      <% if (entry.id && entry.type === 'material') { %>
+        <%- include('../partials/material-price-last-change', { change: typeof lastPriceChangeDisplay !== 'undefined' ? lastPriceChangeDisplay : null }) %>
+      <% } %>
+
       <% if (typeof priceObservationDisplay !== 'undefined' && priceObservationDisplay) { %>
         <p class="estimate-price-observation">Цена проверена: <%= priceObservationDisplay.time %> МСК.
           <% if (priceObservationDisplay.source) { %><a href="<%= priceObservationDisplay.source.href %>" target="_blank" rel="noopener noreferrer"><%= priceObservationDisplay.source.label %></a><% } %>
@@ -86,15 +90,55 @@
           Проверять цену автоматически
         </label>
         <p class="field-hint">Проверки по Московской области: 06:00, 10:00, 14:00 и 18:00 МСК. <a href="/admin/estimate-catalog/prices">Настройки и история</a></p>
-        <label>Точный товар для поиска
+        <label>Товар для сопоставления цены
+          <input type="text" name="priceTrackingMatchTitle" value="<%= tracking.matchTitle || '' %>" maxlength="500" placeholder="Точное название, марка, сорт, размеры и упаковка">
+          <span class="field-hint">Необязательно. Укажите один товар со всеми обязательными характеристиками, если название позиции содержит пояснения. Если поле пустое, сопоставляется наименование позиции. Составные позиции нужно оценивать отдельно.</span>
+        </label>
+        <label>Поисковый запрос
           <input type="text" name="priceTrackingQuery" value="<%= tracking.query || '' %>" maxlength="500" placeholder="Марка, модель, размеры и упаковка">
-          <span class="field-hint">Необязательно. Если поле пустое, используется наименование позиции.</span>
+          <span class="field-hint">Необязательно. Управляет поиском страниц и не меняет товар для сопоставления цены.</span>
+        </label>
+        <label class="admin-checkbox">
+          <input type="hidden" name="priceTrackingDimensionsPresented" value="1">
+          <input type="checkbox" name="priceTrackingAllowAnyDimensions" value="1"<%= tracking.allowAnyDimensions === true ? ' checked' : '' %>>
+          Разрешить любые размеры, если они не указаны в названии
+        </label>
+        <p class="field-hint">Марка, сорт и материал по-прежнему должны совпадать. Цена пересчитывается в единицу позиции по размерам найденного товара.</p>
+        <label>Изделий в упаковке
+          <input type="number" name="priceTrackingPackageQuantity" value="<%= tracking.packageQuantity || '' %>" min="1" max="1000000" step="1" inputmode="numeric">
+          <span class="field-hint">Необязательно. Для единицы «упак.» укажите число изделий в одной упаковке. Единица «шт.» всегда означает одно изделие.</span>
         </label>
         <label>Ссылки на товар у поставщиков
           <textarea name="priceTrackingSourceUrls" rows="4" spellcheck="false" placeholder="https://..."><%= Array.isArray(tracking.sourceUrls) ? tracking.sourceUrls.join('\n') : '' %></textarea>
-          <span class="field-hint">До 5 точных HTTPS-ссылок, по одной на строку. Укажите карточки нужного товара и упаковки на сайтах из настроек.</span>
+          <span class="field-hint">До 5 точных HTTPS-ссылок, по одной на строку. Укажите карточки нужного товара и фасовки у публичных поставщиков.</span>
         </label>
-        <p class="field-hint">Цена за единицу позиции, в рублях с НДС, самовывоз. Доставка в цену не входит. Для работ автоматическое обновление не применяется.</p>
+        <details>
+          <summary>Допустимая фасовка одной штуки</summary>
+          <label>Размер канистры, банки или рулона
+            <input type="number" name="priceTrackingPackageSizeValue" value="<%= tracking.packageSizeValue || '' %>" min="0.000001" max="1000000" step="0.000001">
+          </label>
+          <label class="admin-checkbox"><input type="checkbox" name="priceTrackingPackageSizeUnits" value="кг"<%= tracking.packageSizeUnits?.includes('кг') ? ' checked' : '' %>>кг</label>
+          <label class="admin-checkbox"><input type="checkbox" name="priceTrackingPackageSizeUnits" value="л"<%= tracking.packageSizeUnits?.includes('л') ? ' checked' : '' %>>л</label>
+          <label class="admin-checkbox"><input type="checkbox" name="priceTrackingPackageSizeUnits" value="м²"<%= tracking.packageSizeUnits?.includes('м²') || tracking.packageSizeUnits?.includes('м2') ? ' checked' : '' %>>м²</label>
+          <p class="field-hint">Одна штука — одна канистра, банка или рулон указанного размера. Размер рулона не меняет число штук. Килограммы в литры не переводятся.</p>
+        </details>
+        <details>
+          <summary>Пересчёт краски или масла на площадь</summary>
+          <label>Площадь покрытия одного литра, м²
+            <input type="number" name="priceTrackingCoverageM2PerLitre" value="<%= tracking.coverageM2PerLitre || '' %>" min="0.000001" max="1000" step="0.000001">
+          </label>
+          <label>Число слоёв
+            <select name="priceTrackingCoatingLayers">
+              <option value="1"<%= tracking.coatingLayers !== 2 ? ' selected' : '' %>>Один слой</option>
+              <option value="2"<%= tracking.coatingLayers === 2 ? ' selected' : '' %>>Два слоя</option>
+            </select>
+          </label>
+          <label>Ссылка на технические данные производителя
+            <input type="url" name="priceTrackingCoverageSourceUrl" value="<%= tracking.coverageSourceUrl || '' %>" maxlength="2048" placeholder="https://...">
+          </label>
+          <p class="field-hint">Укажите площадь одного литра уже с учётом выбранного числа слоёв. Объём банки робот берёт из карточки товара.</p>
+        </details>
+        <p class="field-hint">Розничная цена за единицу позиции в рублях, самовывоз. Если НДС не указан поставщиком, это отмечается в истории. Доставка в цену не входит. Для работ автоматическое обновление не применяется.</p>
       </fieldset>
 
       <div class="estimate-catalog-archive-control">

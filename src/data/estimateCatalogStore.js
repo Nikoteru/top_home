@@ -3,6 +3,8 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const database = require('./database');
 const defaultUnits = require('./estimateUnits');
+const { materialMatchTitle, normalizeUnit } = require('../utils/materialPricePolicy');
+const { materialPriceSourceIdentity, sameMaterialPriceSourceIdentity } = require('../utils/materialPriceSourceIdentity');
 const { withFilePriceWrite, recoverMaterialPriceTransaction, buildPriceHistoryEvent, insertHistory,
   appendHistory, readFileHistory, commitFilePriceTransaction, ensureHistorySchema } = require('./materialPriceHistory');
 
@@ -57,6 +59,46 @@ function priceTrackingValue(value) {
     throw new Error('Проверьте настройку автоматической цены.');
   }
   const query = text(value.query, 'поисковый запрос цены', { max: 500 });
+  const matchTitle = value.matchTitle === undefined ? undefined : text(value.matchTitle, 'товар для сопоставления цены', { max: 500 });
+  if (value.allowAnyDimensions !== undefined && typeof value.allowAnyDimensions !== 'boolean') {
+    throw new Error('Проверьте разрешение на подбор любых размеров.');
+  }
+  let coverage;
+  if (value.coverageM2PerLitre !== undefined && value.coverageM2PerLitre !== '') {
+    const raw = typeof value.coverageM2PerLitre === 'number' ? String(value.coverageM2PerLitre)
+      : typeof value.coverageM2PerLitre === 'string' ? value.coverageM2PerLitre.trim().replace(',', '.') : '';
+    if (!/^\d+(?:\.\d{1,6})?$/u.test(raw) || !(Number(raw) > 0) || Number(raw) > 1000
+      || ![1, 2].includes(Number(value.coatingLayers))) throw new Error('Укажите площадь покрытия одного литра и один или два слоя.');
+    const source = text(value.coverageSourceUrl, 'источник расхода покрытия', { required: true, max: 2048 });
+    let url; try { url = new URL(source); } catch { throw new Error('Укажите HTTPS-ссылку на технические данные покрытия.'); }
+    if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Укажите HTTPS-ссылку на технические данные покрытия.');
+    coverage = { coverageM2PerLitre: String(Number(raw)), coatingLayers: Number(value.coatingLayers), coverageSourceUrl: url.href };
+  }
+  let packageQuantity;
+  let allowedSize;
+  if (value.packageSizeValue !== undefined && value.packageSizeValue !== '') {
+    const raw = typeof value.packageSizeValue === 'string' ? value.packageSizeValue.trim().replace(',', '.') : String(value.packageSizeValue);
+    const sizeUnits = Array.isArray(value.packageSizeUnits) ? value.packageSizeUnits.map(unit => {
+      const normalized = typeof unit === 'string' ? normalizeUnit(unit) : '';
+      return normalized === 'м2' ? 'м²' : normalized;
+    }) : [];
+    if (!/^\d+(?:\.\d{1,6})?$/u.test(raw) || !(Number(raw) > 0) || Number(raw) > 1000000
+      || !sizeUnits.length || sizeUnits.length > 3
+      || sizeUnits.some(unit => !['кг', 'л', 'м²'].includes(unit)) || new Set(sizeUnits).size !== sizeUnits.length) {
+      throw new Error('Укажите размер фасовки и допустимые единицы: кг, л или м².');
+    }
+    allowedSize = { packageSizeValue: String(Number(raw)), packageSizeUnits: sizeUnits.sort() };
+  }
+  if (value.packageQuantity !== undefined && value.packageQuantity !== '') {
+    const raw = typeof value.packageQuantity === 'number' ? String(value.packageQuantity)
+      : typeof value.packageQuantity === 'string' ? value.packageQuantity.trim() : null;
+    if (raw !== '') {
+      if (raw === null || raw.length > 20 || !/^\d+$/u.test(raw) || Number(raw) < 1 || Number(raw) > 1000000) {
+        throw new Error('Число изделий в упаковке должно быть целым от 1 до 1000000.');
+      }
+      packageQuantity = String(Number(raw));
+    }
+  }
   const sourceUrls = value.sourceUrls ?? [];
   if (!Array.isArray(sourceUrls) || sourceUrls.length > 5) throw new Error('Укажите не более пяти HTTPS-ссылок на источники цены.');
   const normalized = sourceUrls.map((value) => {
@@ -66,7 +108,9 @@ function priceTrackingValue(value) {
     return url.href;
   });
   if (new Set(normalized).size !== normalized.length) throw new Error('Источники цены не должны повторяться.');
-  return { enabled: value.enabled, query, sourceUrls: normalized };
+  return { enabled: value.enabled, query, sourceUrls: normalized, ...(matchTitle === undefined ? {} : { matchTitle }),
+    ...(packageQuantity === undefined ? {} : { packageQuantity }),
+    ...(value.allowAnyDimensions === undefined ? {} : { allowAnyDimensions: value.allowAnyDimensions }), ...coverage, ...allowedSize };
 }
 
 function priceIdentity(value) {
@@ -161,8 +205,12 @@ function savedEntry(id, revision, values, current, units, entries) {
   if (current && current.revision !== revision) return { status: 409, error: 'Запись уже изменена. Обновите страницу.' };
   let normalized;
   try {
+    const tracking = values?.priceTracking;
+    const priceTracking = tracking === undefined ? current?.priceTracking
+      : tracking && typeof tracking === 'object' && !Array.isArray(tracking)
+        ? { ...current?.priceTracking, ...tracking } : tracking;
     normalized = catalogValues({ ...values,
-      ...(values?.priceTracking === undefined && current?.priceTracking ? { priceTracking: current.priceTracking } : {}),
+      ...(priceTracking === undefined ? {} : { priceTracking }),
       ...(current?.source ? { source: current.source } : {}),
     });
   } catch (error) {
@@ -173,7 +221,9 @@ function savedEntry(id, revision, values, current, units, entries) {
     return { status: 409, error: 'Эта строка источника уже импортирована.' };
   }
   if (current?.priceObservation && priceIdentity(current.price) === priceIdentity(normalized.price)
-    && current.unitId === normalized.unitId && current.type === normalized.type && current.title === normalized.title) {
+    && current.unitId === normalized.unitId && current.type === normalized.type && current.title === normalized.title
+    && materialMatchTitle(current) === materialMatchTitle(normalized)
+    && sameMaterialPriceSourceIdentity(materialPriceSourceIdentity(current, ''), materialPriceSourceIdentity(normalized, ''))) {
     normalized.priceObservation = structuredClone(current.priceObservation);
   }
   return { ...normalized, id: id || randomUUID(), revision: (current?.revision || 0) + 1 };

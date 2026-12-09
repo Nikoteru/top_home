@@ -15,6 +15,7 @@
     const statusText = (value) => statuses[value] || value || 'Не указан';
     const reasonText = (value) => reasons[value] || value;
     const money = (value) => value === undefined || value === null || value === '' ? '—' : String(value) + ' ₽';
+    const discoveryReasons = { HTTP_STATUS: 'Сайт отклонил запрос', CAPTCHA: 'Сайт запросил проверку посетителя', TIMEOUT: 'Источник не ответил вовремя', MODEL_TIMEOUT: 'Локальная модель не завершила проверку вовремя', MODEL_UNAVAILABLE: 'Локальная модель недоступна', MODEL_HTTP_STATUS: 'Локальная модель вернула ошибку', ENGINE_UNAVAILABLE_CACHED: 'Запрос не отправлен: поисковик временно недоступен по результату прошлой попытки', NO_VERIFIED_OFFER: 'Данные товара и цены не подтверждены', SEARCH_PAGE: 'Это страница поиска или каталога', SOURCE_DOMAIN: 'Результат относится к другому поставщику', BODY_LIMIT: 'Страница слишком большая', NO_RESULTS: 'Подходящие страницы не найдены' };
   %>
   <main class="container admin-main estimate-catalog-main">
     <div class="admin-section-header estimate-catalog-header">
@@ -33,21 +34,21 @@
         <h2 id="price-settings-title" class="estimate-catalog-section-title">Настройки</h2>
         <span class="estimate-price-status"><%= updatesEnabled ? 'Автообновление включено' : 'Автообновление выключено' %></span>
       </div>
-      <p class="estimate-prices-help">Для обновления нужна минимальная подтверждённая цена на точный товар в единице измерения позиции. Проверяются предложения по Московской области: рубли, НДС включён, самовывоз. Доставка в цену не входит.</p>
-      <p class="estimate-prices-help">Используется бесплатная локальная модель через Ollama. Для проверок Ollama должна быть запущена на сервере, а выбранная модель — установлена.</p>
+      <p class="estimate-prices-help">Для обновления нужна минимальная подтверждённая розничная цена на точный товар в единице измерения позиции. Цена за штуку или упаковку пересчитывается только по подтверждённым размерам и составу упаковки; исходная цена и формула сохраняются в журнале. Проверяются предложения по Московской области в рублях, без доставки. Если поставщик не указал НДС, это отмечается отдельно.</p>
+      <p class="estimate-prices-help">Выбирается минимальная цена среди найденных сопоставимых предложений независимо от прежней цены в справочнике.</p>
+      <p class="estimate-prices-help">Единица «шт.» означает одно изделие. Для упаковки используется отдельная единица «упак.»; число изделий в упаковке задаётся в карточке материала.</p>
+      <p class="estimate-prices-help">Цены из поддерживаемых карточек поставщиков проверяются по опубликованным данным. Для остальных страниц доступна бесплатная локальная модель через Ollama, если она запущена на сервере и установлена.</p>
       <% if (Array.isArray(settings.sourceDomains) && settings.sourceDomains.length) { %><p class="field-hint">Сайты поставщиков: <%= settings.sourceDomains.join(', ') %>.</p><% } %>
       <form class="admin-upload-form estimate-prices-settings-form" method="POST" action="/admin/estimate-catalog/prices/settings">
         <input type="hidden" name="revision" value="<%= settings.revision %>">
+        <input type="hidden" name="maxChangePercent" value="<%= settings.maxChangePercent %>">
         <label class="admin-checkbox"><input type="checkbox" name="enabled" value="1"<%= settings.enabled ? ' checked' : '' %>> Проверять цены автоматически по расписанию</label>
         <label>Модель Ollama
           <input type="text" name="model" value="<%= settings.model %>" maxlength="150" required autocomplete="off" spellcheck="false">
         </label>
         <div class="estimate-catalog-editor-grid">
           <label>Минимум независимых источников
-            <input type="number" name="minSources" value="<%= settings.minSources %>" min="2" max="5" step="1" required>
-          </label>
-          <label>Максимальное изменение цены, %
-            <input type="number" name="maxChangePercent" value="<%= settings.maxChangePercent %>" min="5" max="200" step="0.1" required>
+            <input type="number" name="minSources" value="<%= settings.minSources %>" min="1" max="5" step="1" required>
           </label>
           <label>Минимальная доля от медианной цены
             <input type="number" name="minPriceToMedian" value="<%= settings.minPriceToMedian %>" min="0.5" max="1" step="0.01" required>
@@ -62,15 +63,19 @@
     </section>
 
     <section class="estimate-prices-section" aria-labelledby="price-runs-title">
-      <h2 class="estimate-catalog-section-title" id="price-runs-title">Последние проверки по расписанию</h2>
+      <h2 class="estimate-catalog-section-title" id="price-runs-title">Последние запуски проверки</h2>
       <% if (!runs.length) { %><p class="estimate-prices-help">Проверок пока нет. После запуска здесь появятся время, результат и причины пропусков.</p><% } %>
       <div class="estimate-price-runs">
         <% runs.forEach(function(run) { const counts = run.counts || {}; %>
           <article class="admin-card estimate-price-run">
             <div class="estimate-catalog-results-heading"><strong><%= priceTime(run.startedAt) %> МСК</strong><span class="estimate-price-status" data-status="<%= run.status %>"><%= statusText(run.status) %></span></div>
+            <p><strong>Подтверждено цен: <%= counts.confirmed ?? ((counts.updated || 0) + (counts.unchanged || 0)) %> из <%= counts.processed || 0 %> проверенных.</strong></p>
+            <p class="field-hint"><%= run.mode === 'dry-run' ? 'Пробный запуск — справочник не изменяется.' : run.slotKey?.startsWith('manual:') ? 'Разовый ручной запуск.' : 'Автоматический запуск по расписанию.' %></p>
             <p class="estimate-prices-help">Проверено: <%= counts.processed || 0 %> · обновлено: <%= counts.updated || 0 %> · без изменений: <%= counts.unchanged || 0 %> · пропущено: <%= counts.skipped || 0 %> · ошибок: <%= counts.errors || 0 %> · конфликтов: <%= counts.conflicts || 0 %></p>
+            <% if (counts.requestFailures !== undefined) { %><p class="field-hint">Сбоев запросов к источникам и модели: <%= counts.requestFailures || 0 %> · таймаутов источников: <%= counts.sourceTimeouts || 0 %> · таймаутов модели: <%= counts.modelTimeouts || 0 %> · пропусков по кэшу прошлых отказов: <%= counts.cachedSkips || 0 %> · повторных попыток: <%= counts.requestRetries || 0 %> · превышений времени материала: <%= counts.materialTimeouts || 0 %>.</p><% } %>
             <% if (run.finishedAt) { %><p class="field-hint">Завершено: <%= priceTime(run.finishedAt) %> МСК.</p><% } %>
             <% if (run.error) { %><p class="estimate-price-reason"><%= run.error %></p><% } %>
+            <% if (run.mode === 'apply' && run.counts?.processed > 0 && !run.counts.updated && !run.counts.unchanged) { %><p class="estimate-price-reason">В этом запуске цены не были записаны в справочник. Посмотрите причины в результатах проверки.</p><% } %>
             <a class="estimate-price-link" href="/admin/estimate-catalog/prices?runId=<%= encodeURIComponent(run.id) %>#price-history">Результаты этой проверки</a>
           </article>
         <% }); %>
@@ -96,14 +101,30 @@
             <p class="field-hint"><%= priceTime(check.checkedAt) %> МСК</p>
             <p class="estimate-price-change"><% if (check.status === 'updated') { %><span><%= money(check.oldPrice) %></span><span aria-hidden="true">→</span><strong><%= money(check.newPrice) %></strong><% } else { %><span>Цена до проверки:</span><strong><%= money(check.oldPrice) %></strong><% } %></p>
             <% if (check.reason) { %><p class="estimate-price-reason"><%= reasonText(check.reason) %></p><% } %>
+            <% if (check.diagnostics && typeof check.diagnostics === 'object' && !Array.isArray(check.diagnostics)) {
+              const diagnostic = check.diagnostics;
+              const count = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+              const searches = Array.isArray(diagnostic.searches) ? diagnostic.searches.filter((item) => item && typeof item === 'object').slice(0, 7) : [];
+              const pages = Array.isArray(diagnostic.pages) ? diagnostic.pages.filter((item) => item && typeof item === 'object').slice(0, 10) : [];
+            %>
+              <details class="estimate-price-sources"><summary>Диагностика поиска</summary>
+                <p class="field-hint">Поисковых запросов: <%= count(diagnostic.counts?.searchPages) %>. Страниц товаров: <%= count(diagnostic.counts?.productPages) %>. Подтверждённых поставщиков: <%= count(diagnostic.counts?.verifiedSuppliers) %>.</p>
+                <% if (searches.length) { %><ul><% searches.forEach(function(search) { const cached = search.status === 'skipped' && (search.cached || search.cachedReason || ['ENGINE_UNAVAILABLE_CACHED', 'TIMEOUT', 'HTTP_STATUS', 'CAPTCHA'].includes(search.reason)); %><li><span><%= search.engine === 'catalog' ? 'Каталог поставщика' : search.engine === 'supplier' ? 'Поиск по магазину' : search.engine || 'Поиск' %><% if (Array.isArray(search.domains)) { %>: <%= search.domains.slice(0, 5).join(', ') %><% } %></span> <span class="field-hint"><% if (cached) { %>Запрос не отправлен: использован кэш прошлого отказа. <%= discoveryReasons[search.cachedReason || search.reason] || search.cachedReason || search.reason || '' %><% } else { %><%= search.status === 'ok' ? 'Найдено страниц: ' + count(search.acceptedCandidates) : discoveryReasons[search.reason] || search.reason || 'Поиск не завершён' %><% } %><% if (Number.isSafeInteger(search.attempts)) { %> · попыток: <%= search.attempts %><% } %><% if (Number.isSafeInteger(search.elapsedMs)) { %> · <%= (search.elapsedMs / 1000).toFixed(1) %> с<% } %></span></li><% }); %></ul><% } %>
+                <% if (pages.length) { %><ul><% pages.forEach(function(page) { const result = page.fetch?.status !== 'ok' ? page.fetch : page.extraction; %><li><span><%= page.supplier || 'Поставщик' %></span> <span class="field-hint"><%= result?.status === 'verified' ? 'Цена подтверждена' : discoveryReasons[result?.reason] || result?.reason || 'Цена не подтверждена' %></span></li><% }); %></ul><% } %>
+              </details>
+            <% } %>
             <% if (check.source) { %><p><a class="estimate-price-link" href="<%= check.source.href %>" target="_blank" rel="noopener noreferrer"><%= check.source.label %></a></p><% } %>
             <% if (check.sources.length) { %>
               <details class="estimate-price-sources"><summary>Источники: <%= check.sources.length %></summary>
                 <ul><% check.sources.forEach(function(source) { %>
                   <li>
                     <% if (source.link) { %><a class="estimate-price-link" href="<%= source.link.href %>" target="_blank" rel="noopener noreferrer"><%= source.title || source.supplier || source.link.label %></a><% } else { %><span><%= source.title || source.supplier || 'Ссылка на источник отсутствует' %></span><% } %>
-                    <span><%= money(source.price) %><% if (source.unit) { %> / <%= source.unit %><% } %></span>
+                    <% if (source.conversion) { %>
+                      <%- include('../partials/material-price-conversion', { conversion: source.conversion, price: source.price }) %>
+                    <% } else { %><span><%= money(source.price) %><% if (source.unit) { %> / <%= source.unit %><% } %></span><% } %>
+                    <% if (!source.conversion && source.sourcePackage?.supplierUnit && source.sourcePackage.supplierUnit !== source.unit) { %><span class="field-hint">Единица на сайте: <%= source.sourcePackage.supplierUnit %>; упаковка подтверждена описанием товара.</span><% } %>
                     <% if (source.verified === true) { %><span class="field-hint">Данные подтверждены страницей поставщика.</span><% } %>
+                    <% if (source.taxStatus === 'not-stated') { %><span class="field-hint">НДС не указан поставщиком.</span><% } else if (source.vatIncluded === true) { %><span class="field-hint">НДС включён.</span><% } %>
                   </li>
                 <% }); %></ul>
               </details>

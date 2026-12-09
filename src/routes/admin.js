@@ -729,7 +729,7 @@ router.post('/advantage/:id', requireAuth, withUpload(upload.single('image'), as
   res.redirect('/admin/home?saved=1');
 }));
 
-// Контакты офиса, карта, маршруты и реквизиты одной организации.
+// Контакты офиса, карта, маршруты и реквизиты физического лица.
 router.post('/contacts', requireAuth, asyncRoute(async (req, res) => {
   const content = await getContent();
   try {

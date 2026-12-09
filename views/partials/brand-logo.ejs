@@ -1,11 +1,12 @@
 <%
   const brandHref = typeof href === 'string' ? href : '/';
   const brandVariant = typeof variant === 'string' ? variant : '';
+  const brandName = typeof branding === 'undefined' ? 'Флоэма' : branding.SITE_NAME;
 %>
-<a href="<%= brandHref %>" class="logo<%= brandVariant ? ' logo--' + brandVariant : '' %>" aria-label="Ладога — <%= brandVariant === 'admin' ? 'админка' : 'главная страница' %>">
+<a href="<%= brandHref %>" class="logo<%= brandVariant ? ' logo--' + brandVariant : '' %>" aria-label="<%= brandName %> — <%= brandVariant === 'admin' ? 'админка' : 'главная страница' %>">
   <img class="logo__mark" src="/images/brand/ladoga-logo.png" alt="" width="48" height="48" decoding="async">
   <span class="logo__signature">
-    <span class="logo__name">Ладога</span>
+    <span class="logo__name"><%= brandName %></span>
     <span class="logo__tagline" aria-hidden="true">Дома для жизни</span>
   </span>
 </a>

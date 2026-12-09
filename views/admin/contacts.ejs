@@ -90,24 +90,16 @@
       </fieldset>
 
       <fieldset class="admin-card admin-office-fields">
-        <legend>Реквизиты организации</legend>
+        <legend>Реквизиты физического лица</legend>
         <div class="admin-office-fields__body">
-          <label>Наименование организации
-            <input type="text" name="requisites[companyName]" value="<%= officeContacts.requisites.companyName %>" maxlength="300" autocomplete="organization">
+          <label>ФИО
+            <input type="text" name="requisites[fullName]" value="<%= officeContacts.requisites.fullName %>" maxlength="300" autocomplete="name">
           </label>
-          <div class="admin-form-grid admin-form-grid--3">
-            <label>ИНН
-              <input type="text" name="requisites[inn]" value="<%= officeContacts.requisites.inn %>" maxlength="20" inputmode="numeric">
-            </label>
-            <label>КПП
-              <input type="text" name="requisites[kpp]" value="<%= officeContacts.requisites.kpp %>" maxlength="20" inputmode="numeric">
-            </label>
-            <label>ОГРН
-              <input type="text" name="requisites[ogrn]" value="<%= officeContacts.requisites.ogrn %>" maxlength="30" inputmode="numeric">
-            </label>
-          </div>
-          <label>Юридический адрес
-            <textarea name="requisites[legalAddress]" rows="2" maxlength="1000"><%= officeContacts.requisites.legalAddress %></textarea>
+          <label>ИНН
+            <input type="text" name="requisites[inn]" value="<%= officeContacts.requisites.inn %>" maxlength="20" inputmode="numeric">
+          </label>
+          <label>Адрес для корреспонденции
+            <textarea name="requisites[address]" rows="2" maxlength="1000" autocomplete="street-address"><%= officeContacts.requisites.address %></textarea>
           </label>
           <label>Банк
             <input type="text" name="requisites[bankName]" value="<%= officeContacts.requisites.bankName %>" maxlength="300">
@@ -116,7 +108,7 @@
             <label>БИК
               <input type="text" name="requisites[bik]" value="<%= officeContacts.requisites.bik %>" maxlength="20" inputmode="numeric">
             </label>
-            <label>Расчётный счёт
+            <label>Счёт получателя
               <input type="text" name="requisites[account]" value="<%= officeContacts.requisites.account %>" maxlength="40" inputmode="numeric">
             </label>
             <label>Корреспондентский счёт

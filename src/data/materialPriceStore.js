@@ -3,17 +3,37 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const defaultDatabase = require('./database');
 const defaultUnits = require('./estimateUnits');
+const { materialMatchTitle } = require('../utils/materialPricePolicy');
+const { normalizePriceDiagnostics } = require('../utils/materialPriceDiagnostics');
+const { materialPriceSourceIdentity, sameMaterialPriceSourceIdentity } = require('../utils/materialPriceSourceIdentity');
+const { normalizeMaterialPriceConversion } = require('../utils/materialPriceConversion');
 const { ROBOT_ACTOR, buildPriceHistoryEvent, insertHistory, appendHistory, readFileHistory, commitFilePriceTransaction,
   acquireFileLease, withFilePriceWrite, recoverMaterialPriceTransaction } = require('./materialPriceHistory');
 
 const DEFAULT_PRICE_SETTINGS = Object.freeze({ revision: 0, enabled: false, region: 'Московская область', timezone: 'Europe/Moscow',
   hours: Object.freeze([6, 10, 14, 18]), provider: 'ollama', model: 'qwen2.5:0.5b', minSources: 2, maxChangePercent: 50,
-  minPriceToMedian: 0.65, maxMaterialsPerRun: 100, sourceDomains: Object.freeze(['petrovich.ru', 'lemanapro.ru', 'vseinstrumenti.ru', 'strmir.ru', 'elka-palka.ru']) });
+  minPriceToMedian: 0.65, maxMaterialsPerRun: 100, sourceDomains: Object.freeze(['elka-palka.ru', 'gostles.ru', 'emwoody.ru', 'shop.rvul.ru', 'gnature.ru', 'kraskivtsvet.ru', 'petrovich.ru', 'lemanapro.ru', 'vseinstrumenti.ru', 'strmir.ru']) });
 const defaults = () => structuredClone(DEFAULT_PRICE_SETTINGS);
+const LEGACY_DEFAULT_DOMAINS = [
+  ['petrovich.ru', 'lemanapro.ru', 'vseinstrumenti.ru', 'strmir.ru', 'elka-palka.ru'],
+  ['elka-palka.ru', 'gostles.ru', 'petrovich.ru', 'lemanapro.ru', 'vseinstrumenti.ru', 'strmir.ru'],
+  ['elka-palka.ru', 'gostles.ru', 'emwoody.ru', 'shop.rvul.ru', 'petrovich.ru', 'lemanapro.ru', 'vseinstrumenti.ru', 'strmir.ru'],
+];
+function runtimeSettings(values) {
+  const saved = { ...defaults(), ...structuredClone(values) };
+  if (Array.isArray(saved.sourceDomains) && LEGACY_DEFAULT_DOMAINS.some(domains => saved.sourceDomains.length === domains.length
+    && domains.every(domain => saved.sourceDomains.includes(domain)))) saved.sourceDomains = [...DEFAULT_PRICE_SETTINGS.sourceDomains];
+  return saved;
+}
 const schemaFile = path.join(__dirname, 'material-price-schema.sql');
 const fail = (message) => { throw new Error(message); };
 const invalid = (error) => ({ status: 422, error: error.message });
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
+function conversionValue(value) {
+  const saved = normalizeMaterialPriceConversion(value);
+  if (!saved) fail('Некорректные данные пересчёта цены.');
+  return saved;
+}
 function read(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { if (error.code === 'ENOENT') return structuredClone(fallback); throw error; } }
 function write(file, value) {
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -38,7 +58,7 @@ function settingsValues(values) {
   if (!object(values) || typeof values.enabled !== 'boolean') fail('Проверьте настройки обновления цен.');
   const saved = { ...defaults(), enabled: values.enabled, model: text(values.model ?? DEFAULT_PRICE_SETTINGS.model, 'модель', 120) };
   if (!/^[a-zA-Z0-9._:/-]{1,120}$/u.test(saved.model) || /cloud/iu.test(saved.model)) fail('Укажите локальную модель Ollama без облачного режима.');
-  for (const [field, minimum, maximum, integer] of [['minSources', 2, 5, true], ['maxChangePercent', 5, 200, false],
+  for (const [field, minimum, maximum, integer] of [['minSources', 1, 5, true], ['maxChangePercent', 5, 200, false],
     ['minPriceToMedian', 0.5, 1, false], ['maxMaterialsPerRun', 1, 1000, true]]) {
     if (values[field] !== undefined && (!['number', 'string'].includes(typeof values[field]) || (typeof values[field] === 'string' && !values[field].trim()))) fail(`Некорректный параметр: ${field}.`);
     const value = values[field] === undefined ? saved[field] : Number(values[field]);
@@ -53,18 +73,25 @@ function checkValues(check) {
   if (!Array.isArray(offers) || offers.length > 100 || JSON.stringify(offers).length > 250000) fail('Некорректные предложения поставщиков.');
   return { ...structuredClone(check), id: randomUUID(), runId: text(check.runId, 'запуск', 200), catalogId: text(check.catalogId, 'материал', 200),
     checkedAt: timestamp(check.checkedAt), status: text(check.status, 'статус', 80), reason: typeof check.reason === 'string' ? check.reason.slice(0, 3000) : '',
-    oldPrice: decimal(check.oldPrice, true), newPrice: decimal(check.newPrice, true), offers: structuredClone(offers) };
+    oldPrice: decimal(check.oldPrice, true), newPrice: decimal(check.newPrice, true), offers: offers.map(offer => object(offer) && offer.conversion !== undefined
+      ? { ...structuredClone(offer), conversion: conversionValue(offer.conversion) } : structuredClone(offer)),
+    ...(check.conversion !== undefined ? { conversion: conversionValue(check.conversion) } : {}) };
 }
 function priceWindowError(input) {
+  if (input.signal?.aborted) return { status: 422, error: 'Проверка отменена; цена не изменена.' };
   if (input.notAfter === undefined) return null;
   try {
     if (Date.now() >= new Date(timestamp(input.notAfter)).getTime()) return { status: 422, error: 'Время запуска истекло; цена не изменена.' };
   } catch (error) { return invalid(error); }
   return null;
 }
-function updatedMaterial(current, input) {
+function updatedMaterial(current, input, unitValue, settings) {
   const windowError = priceWindowError(input);
   if (windowError) return windowError;
+  if (input.expectedSettingsRevision !== undefined && (!Number.isSafeInteger(input.expectedSettingsRevision)
+    || input.expectedSettingsRevision !== settings.revision)) return { status: 409, error: 'Настройки обновления цен изменились после начала проверки.' };
+  const minimum = settings.minSources;
+  if (!Number.isSafeInteger(minimum) || minimum < 1 || minimum > 5) return { status: 422, error: 'Некорректный минимум подтверждённых поставщиков в настройках.' };
   if (!current) return { status: 404, error: 'Материал не найден.' };
   if (!Number.isSafeInteger(input.expectedRevision) || current.revision !== input.expectedRevision) return { status: 409, error: 'Материал изменился после начала проверки.' };
   if (current.type !== 'material' || current.archived) return { status: 422, error: 'Обновлять можно только активные материалы.' };
@@ -73,23 +100,35 @@ function updatedMaterial(current, input) {
     const price = decimal(input.price);
     if (!/[1-9]/u.test(price)) fail('Автоматическая цена должна быть больше нуля.');
     const priceKey = (value) => { const [whole, fraction = ''] = value.split('.'); const tail = fraction.replace(/0+$/u, ''); return `${whole.replace(/^0+(?=\d)/u, '')}${tail ? `.${tail}` : ''}`; };
-    if (current.price !== undefined && current.price !== '' && priceKey(decimal(current.price)) === priceKey(price)) return { id: current.id, revision: current.revision, unchanged: true };
-    const checkedAt = timestamp(input.checkedAt);
     const evidence = input.evidence;
+    const sourceIdentity = materialPriceSourceIdentity(current, unitValue);
+    if (evidence?.sourceIdentity && !sameMaterialPriceSourceIdentity(evidence.sourceIdentity, sourceIdentity)) return { status: 409, error: 'Товар, единица или источники изменились после начала проверки; цена не изменена.' };
+    if (current.price !== undefined && current.price !== '' && priceKey(decimal(current.price)) === priceKey(price)) return { id: current.id, revision: current.revision, unchanged: true };
+    if (input.confirmOnly === true) return { status: 409, error: 'Текущая цена изменилась после начала проверки; подтверждение не записано.' };
+    const checkedAt = timestamp(input.checkedAt);
     if (!object(evidence) || !Array.isArray(evidence.offers) || !Number.isSafeInteger(evidence.offersCount)
-      || evidence.offersCount < 2 || evidence.offersCount !== evidence.offers.length) fail('Для обновления нужны проверенные предложения минимум двух источников.');
+      || evidence.offersCount < minimum || evidence.offersCount !== evidence.offers.length) fail(`Для обновления нужно не менее ${minimum} подтверждённых источников.`);
     const domains = new Set(evidence.offers.map((offer) => {
       if (!object(offer) || offer.verified !== true) fail('Предложение поставщика не подтверждено страницей источника.');
       const hostname = new URL(httpsUrl(offer.sourceUrl ?? offer.url)).hostname.toLowerCase();
       return DEFAULT_PRICE_SETTINGS.sourceDomains.find((domain) => hostname === domain || hostname.endsWith(`.${domain}`)) || hostname.split('.').slice(-2).join('.');
     }));
-    if (domains.size < 2) fail('Нужны предложения двух независимых поставщиков.');
+    if (domains.size < minimum) fail(`Нужно не менее ${minimum} независимых поставщиков.`);
+    if (evidence.diagnostics !== undefined && !object(evidence.diagnostics)) fail('Некорректная диагностика источников.');
+    if (evidence.taxStatus !== undefined && !['included', 'not-stated'].includes(evidence.taxStatus)) fail('Некорректная отметка НДС поставщика.');
     const observation = { runId: text(input.runId, 'запуск', 200), checkedAt, sourceUrl: httpsUrl(evidence.sourceUrl),
       sourceTitle: text(evidence.sourceTitle, 'название источника'), supplier: text(evidence.supplier, 'поставщик'),
-      offersCount: evidence.offersCount, offers: structuredClone(evidence.offers) };
+      offersCount: evidence.offersCount, offers: structuredClone(evidence.offers), sourceIdentity,
+      ...(evidence.taxStatus ? { taxStatus: evidence.taxStatus } : {}),
+      ...(evidence.conversion !== undefined ? { conversion: conversionValue(evidence.conversion) } : {}),
+      ...(evidence.diagnostics ? { diagnostics: normalizePriceDiagnostics(evidence.diagnostics) } : {}) };
     const check = checkValues({ runId: input.runId, catalogId: current.id, checkedAt, status: 'updated', reason: '',
-      oldPrice: current.price ?? '', newPrice: price, offers: observation.offers, catalogTitle: current.title, unitId: current.unitId,
-      sourceUrl: observation.sourceUrl, sourceTitle: observation.sourceTitle, supplier: observation.supplier });
+      oldPrice: current.price ?? '', newPrice: price, offers: observation.offers, catalogTitle: current.title, matchTitle: materialMatchTitle(current), unitId: current.unitId, unitValue, sourceIdentity,
+      sourceUrl: observation.sourceUrl, sourceTitle: observation.sourceTitle, supplier: observation.supplier,
+      ...(observation.taxStatus ? { taxStatus: observation.taxStatus } : {}),
+      ...(observation.conversion ? { conversion: observation.conversion } : {}),
+      ...(observation.diagnostics ? { diagnostics: observation.diagnostics } : {}) });
+    observation.offers = structuredClone(check.offers);
     return { entry: { ...current, price, revision: current.revision + 1, priceObservation: observation }, check };
   } catch (error) { return invalid(error); }
 }
@@ -107,7 +146,7 @@ function limitValue(value, fallback = 50) { return Number.isSafeInteger(Number(v
 function createFileMaterialPriceStore(directory) {
   const file = (name) => path.join(directory, `material-price-${name}.json`);
   const checks = () => recoverMaterialPriceTransaction(directory)?.checks || read(file('checks'), []);
-  const getPriceSettings = () => read(file('settings'), defaults());
+  const getPriceSettings = () => runtimeSettings(read(file('settings'), defaults()));
   function savePriceSettings(values, revision) {
     let saved; try { saved = settingsValues(values); } catch (error) { return invalid(error); }
     return withFilePriceWrite(directory, () => {
@@ -151,13 +190,15 @@ function createFileMaterialPriceStore(directory) {
       const catalog = read(path.join(directory, 'estimate-catalog.json'), []);
       const index = catalog.findIndex((entry) => entry.id === input.catalogId);
       const current = catalog[index];
-      const result = updatedMaterial(current, input);
+      const units = read(path.join(directory, 'estimate-units.json'), defaultUnits.map((unit, position) => ({ ...unit, id: String(position + 1) })));
+      const unitValue = units.find((unit) => unit.id === current?.unitId)?.value || '';
+      const result = updatedMaterial(current, input, unitValue, getPriceSettings());
       if (result.status || result.unchanged) return result;
       catalog[index] = result.entry;
-      const units = read(path.join(directory, 'estimate-units.json'), defaultUnits.map((unit, position) => ({ ...unit, id: String(position + 1) })));
-      const unitValue = units.find((unit) => unit.id === result.entry.unitId)?.value || '';
       const event = buildPriceHistoryEvent({ current, saved: result.entry, actor: ROBOT_ACTOR, unitValue, oldUnitValue: unitValue,
         runId: input.runId, sourceUrl: result.entry.priceObservation.sourceUrl, sourceTitle: result.entry.priceObservation.sourceTitle,
+        conversion: result.entry.priceObservation.conversion,
+        taxStatus: result.entry.priceObservation.taxStatus,
         originKey: `check:${result.check.id}`, reason: 'Автоматическое обновление цены.' });
       if (!event) fail('Изменение цены должно содержать событие истории.');
       Object.assign(result.check, { unitValue, catalogRevision: result.entry.revision, appliedAt: event.changedAt });
@@ -169,7 +210,8 @@ function createFileMaterialPriceStore(directory) {
       return { id: result.entry.id, revision: result.entry.revision, checkId: result.check.id };
     });
   }
-  return { getPriceSettings, savePriceSettings, runWithPriceLock, createPriceRun, finishPriceRun, recordPriceCheck, applyMaterialPrice,
+  const confirmMaterialPrice = input => applyMaterialPrice({ ...input, confirmOnly: true });
+  return { getPriceSettings, savePriceSettings, runWithPriceLock, createPriceRun, finishPriceRun, recordPriceCheck, applyMaterialPrice, confirmMaterialPrice,
     getPriceRuns: ({ limit } = {}) => read(file('runs'), []).sort((left, right) => right.startedAt.localeCompare(left.startedAt) || left.id.localeCompare(right.id)).slice(0, limitValue(limit)),
     getPriceChecks: ({ runId, catalogId, limit } = {}) => checks().filter((check) => (!runId || check.runId === runId) && (!catalogId || check.catalogId === catalogId))
       .sort((left, right) => right.checkedAt.localeCompare(left.checkedAt) || left.id.localeCompare(right.id)).slice(0, limitValue(limit)),
@@ -185,7 +227,7 @@ function createPostgresMaterialPriceStore(database) {
   async function exists(client = database) { return (await client.query("SELECT to_regclass('top_home.material_price_settings') IS NOT NULL AS ready")).rows[0].ready; }
   async function getPriceSettings() {
     if (!await exists()) return defaults();
-    return (await database.query('SELECT data FROM material_price_settings WHERE singleton')).rows[0]?.data || defaults();
+    return runtimeSettings((await database.query('SELECT data FROM material_price_settings WHERE singleton')).rows[0]?.data || defaults());
   }
   async function savePriceSettings(values, revision) {
     let saved; try { saved = settingsValues(values); } catch (error) { return invalid(error); }
@@ -238,23 +280,37 @@ function createPostgresMaterialPriceStore(database) {
     return mutate(async (client) => {
       const run = await client.query('SELECT id FROM material_price_runs WHERE id = $1 FOR SHARE', [input.runId]);
       if (!run.rowCount) return { status: 404, error: 'Запуск не найден.' };
+      let settingsRows = (await client.query('SELECT data FROM material_price_settings WHERE singleton FOR SHARE')).rows;
+      if (!settingsRows.length) {
+        // A missing singleton has no row to lock. Hold its table against a first
+        // settings INSERT, then reread in case a concurrent save completed.
+        await client.query('LOCK TABLE material_price_settings IN SHARE MODE');
+        settingsRows = (await client.query('SELECT data FROM material_price_settings WHERE singleton FOR SHARE')).rows;
+      }
+      const settings = runtimeSettings(settingsRows[0]?.data || defaults());
       await client.query('LOCK TABLE estimate_catalog IN SHARE ROW EXCLUSIVE MODE');
       const current = (await client.query('SELECT data FROM estimate_catalog WHERE id = $1', [input.catalogId])).rows[0]?.data;
-      const result = updatedMaterial(current, input);
+      const unitValue = current ? (await client.query('SELECT data FROM estimate_units WHERE id = $1 FOR SHARE', [current.unitId])).rows[0]?.data?.value || '' : '';
+      const result = updatedMaterial(current, input, unitValue, settings);
       if (result.status || result.unchanged) return result;
       const values = [input.catalogId, result.entry, result.entry.revision, input.expectedRevision];
       const cutoff = input.notAfter === undefined ? '' : ' AND clock_timestamp() < $5::timestamptz';
       if (cutoff) values.push(timestamp(input.notAfter));
+      input.signal?.throwIfAborted();
       const updated = await client.query(`UPDATE estimate_catalog SET data = $2, revision = $3 WHERE id = $1 AND revision = $4${cutoff}`, values);
       if (!updated.rowCount) return cutoff ? { status: 422, error: 'Время запуска истекло; цена не изменена.' } : { status: 409 };
-      const unitValue = (await client.query('SELECT data FROM estimate_units WHERE id = $1 FOR SHARE', [result.entry.unitId])).rows[0]?.data?.value || '';
       const event = buildPriceHistoryEvent({ current, saved: result.entry, actor: ROBOT_ACTOR, unitValue, oldUnitValue: unitValue,
         runId: input.runId, sourceUrl: result.entry.priceObservation.sourceUrl, sourceTitle: result.entry.priceObservation.sourceTitle,
+        conversion: result.entry.priceObservation.conversion,
+        taxStatus: result.entry.priceObservation.taxStatus,
         originKey: `check:${result.check.id}`, reason: 'Автоматическое обновление цены.' });
       if (!event) fail('Изменение цены должно содержать событие истории.');
       Object.assign(result.check, { unitValue, catalogRevision: result.entry.revision, appliedAt: event.changedAt });
       await insertCheck(client, result.check);
       await insertHistory(client, event);
+      input.signal?.throwIfAborted();
+      const finalWindowError = priceWindowError(input);
+      if (finalWindowError) throw Object.assign(new Error(finalWindowError.error), { code: 'PRICE_WINDOW_EXPIRED' });
       return { id: input.catalogId, revision: result.entry.revision, checkId: result.check.id };
     });
   }
@@ -267,7 +323,8 @@ function createPostgresMaterialPriceStore(database) {
     return (await database.query(`SELECT data FROM material_price_checks WHERE ($1::text IS NULL OR run_id = $1)
       AND ($2::text IS NULL OR catalog_id = $2) ORDER BY checked_at DESC, id LIMIT $3`, [runId || null, catalogId || null, limitValue(limit)])).rows.map(({ data }) => data);
   }
-  return { getPriceSettings, savePriceSettings, runWithPriceLock, createPriceRun, finishPriceRun, getPriceRuns, getPriceChecks, recordPriceCheck, applyMaterialPrice,
+  const confirmMaterialPrice = input => applyMaterialPrice({ ...input, confirmOnly: true });
+  return { getPriceSettings, savePriceSettings, runWithPriceLock, createPriceRun, finishPriceRun, getPriceRuns, getPriceChecks, recordPriceCheck, applyMaterialPrice, confirmMaterialPrice,
     ensurePriceSchema: () => mutate(async (client) => { await client.query(fs.readFileSync(schemaFile, 'utf8')); return { ready: true }; }) };
 }
 

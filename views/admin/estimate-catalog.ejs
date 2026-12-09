@@ -127,6 +127,9 @@
                   <td data-label="Тип"><%= entry.type === 'work' ? 'Работа' : 'Материал' %></td>
                   <td data-label="Ед. изм." title="<%= entry.unit ? entry.unit.label : '' %>"><%= entry.unit ? entry.unit.value : '—' %></td>
                   <td data-label="Цена за ед., ₽" class="estimate-catalog-price"><span><%= entry.price == null || entry.price === '' ? '—' : entry.price %>
+                    <% if (entry.type === 'material') { %>
+                      <%- include('../partials/material-price-last-change', { change: entry.lastPriceChangeDisplay }) %>
+                    <% } %>
                     <% if (entry.priceObservationDisplay) { %>
                       <span class="estimate-price-observation">Проверено: <%= entry.priceObservationDisplay.time %> МСК
                         <% if (entry.priceObservationDisplay.source) { %><a href="<%= entry.priceObservationDisplay.source.href %>" target="_blank" rel="noopener noreferrer"><%= entry.priceObservationDisplay.source.label %></a><% } %>

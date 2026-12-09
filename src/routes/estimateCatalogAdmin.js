@@ -12,7 +12,7 @@ const { resolveMaterialPriceActor } = require('../utils/materialPriceActor');
 const { parseEstimateCatalogWorkbook, EstimateCatalogImportError } = require('../utils/estimateCatalogImport');
 
 const BASE = '/admin/estimate-catalog';
-const emptyEntry = () => ({ id: '', revision: '', type: 'material', title: '', category: '', unitId: '', price: '', description: '', archived: false, priceTracking: { enabled: true, query: '', sourceUrls: [] } });
+const emptyEntry = () => ({ id: '', revision: '', type: 'material', title: '', category: '', unitId: '', price: '', description: '', archived: false, priceTracking: { enabled: true, query: '', matchTitle: '', sourceUrls: [] } });
 const searchKey = (value) => String(value || '').normalize('NFC').toLocaleLowerCase('ru').replace(/ё/g, 'е');
 const priceTime = (value) => {
   if (!value) return '—';
@@ -30,6 +30,13 @@ function priceObservation(entry) {
   const observation = entry.priceObservation;
   if (!observation) return null;
   return { time: priceTime(observation.checkedAt || observation.updatedAt), source: priceSource(observation.sourceUrl) };
+}
+function latestPriceChangeDisplay(change) {
+  if (!change) return null;
+  const actor = change.actor;
+  const author = actor?.type === 'robot' ? 'Робот обновления цен'
+    : actor?.type === 'user' ? actor.username || 'Пользователь (логин не сохранён)' : 'Автор не определён';
+  return { author, changedAt: change.changedAt, time: priceTime(change.changedAt) };
 }
 
 function createEstimateCatalogRouter({ catalogStore = defaultCatalogStore, unitsStore = defaultUnitsStore, priceStore = defaultPriceStore, historyStore = defaultHistoryStore, actorResolver = resolveMaterialPriceActor, countNewLeads = async () => 0 } = {}) {
@@ -52,12 +59,20 @@ function createEstimateCatalogRouter({ catalogStore = defaultCatalogStore, units
       archived: ['all', '1'].includes(req.query.archived) ? req.query.archived : '',
     };
     const unitMap = new Map(units.map((unit) => [unit.id, unit]));
-    const entries = all.filter((entry) => {
+    const visible = all.filter((entry) => {
       if (filters.archived === '1' ? !entry.archived : filters.archived !== 'all' && entry.archived) return false;
       if (filters.type && entry.type !== filters.type) return false;
       if (filters.unitId && entry.unitId !== filters.unitId) return false;
       return !filters.q || searchKey([entry.title, entry.category, entry.description].join(' ')).includes(searchKey(filters.q));
-    }).map((entry) => ({ ...entry, unit: unitMap.get(entry.unitId) || { value: '—', label: 'Единица не найдена' }, priceObservationDisplay: priceObservation(entry) }));
+    });
+    const materialIds = visible.filter(entry => entry.type === 'material').map(entry => entry.id);
+    const latestChanges = materialIds.length ? await historyStore.getLatestPriceChanges(materialIds) : [];
+    const changesByMaterial = new Map(latestChanges.map(change => [change.catalogId, change]));
+    const entries = visible.map((entry) => ({ ...entry,
+      unit: unitMap.get(entry.unitId) || { value: '—', label: 'Единица не найдена' },
+      priceObservationDisplay: priceObservation(entry),
+      lastPriceChangeDisplay: entry.type === 'material' ? latestPriceChangeDisplay(changesByMaterial.get(entry.id)) : null,
+    }));
     const active = all.filter((entry) => !entry.archived);
     const count = (value) => typeof value === 'string' && /^\d{1,8}$/.test(value) ? Number(value) : 0;
     return res.status(status).render('admin/estimate-catalog', {
@@ -68,11 +83,13 @@ function createEstimateCatalogRouter({ catalogStore = defaultCatalogStore, units
   }
 
   async function renderEditor(req, res, entry, { status = 200, error = null } = {}) {
-    const [units, newRequestsCount, previousChanges] = await Promise.all([
+    const [units, newRequestsCount, previousChanges, latestChanges] = await Promise.all([
       unitsStore.getEstimateUnits(), countNewLeads(),
       entry.id && entry.type === 'work' ? historyStore.getPriceHistory(entry.id, { limit: 1 }) : [],
+      entry.id && entry.type === 'material' ? historyStore.getLatestPriceChanges([entry.id]) : [],
     ]);
-    return res.status(status).render('admin/estimate-catalog-editor', { entry: { ...emptyEntry(), ...entry }, units, newRequestsCount, error, saved: req.query.saved === '1', priceObservationDisplay: priceObservation(entry), hasPriceHistory: Boolean(entry.id && (entry.type === 'material' || previousChanges.length)) });
+    return res.status(status).render('admin/estimate-catalog-editor', { entry: { ...emptyEntry(), ...entry }, units, newRequestsCount, error, saved: req.query.saved === '1', priceObservationDisplay: priceObservation(entry),
+      lastPriceChangeDisplay: latestPriceChangeDisplay(latestChanges[0]), hasPriceHistory: Boolean(entry.id && (entry.type === 'material' || previousChanges.length)) });
   }
 
   async function renderPrices(req, res, { status = 200, error = null, submitted = null } = {}) {
@@ -130,8 +147,9 @@ function createEstimateCatalogRouter({ catalogStore = defaultCatalogStore, units
     const entry = (await catalogStore.getCatalogEntries()).find((item) => item.id === req.params.id);
     if (!entry) return res.status(404).send('Материал не найден.');
     const before = typeof req.query.before === 'string' && req.query.before.length <= 500 ? req.query.before : '';
-    const [page, newRequestsCount] = await Promise.all([
+    const [page, newRequestsCount, checks] = await Promise.all([
       historyStore.getPriceHistory(entry.id, { limit: 51, before: before || undefined }), countNewLeads(),
+      priceStore.getPriceChecks({ catalogId: entry.id, limit: 1 }),
     ]);
     if (entry.type !== 'material' && !page.length) {
       const previousChanges = before ? await historyStore.getPriceHistory(entry.id, { limit: 1 }) : [];
@@ -143,7 +161,7 @@ function createEstimateCatalogRouter({ catalogStore = defaultCatalogStore, units
     });
     const last = history.at(-1);
     return res.render('admin/estimate-material-price-history', {
-      entry, history, before, priceTime, newRequestsCount,
+      entry, history, before, priceTime, newRequestsCount, latestCheck: checks[0] || null,
       nextBefore: page.length > 50 && last ? `${last.changedAt}|${last.id}` : null,
     });
   }));
@@ -177,12 +195,19 @@ function createEstimateCatalogRouter({ catalogStore = defaultCatalogStore, units
   async function persist(req, res) {
     const body = req.body || {};
     const values = { type: body.type, title: body.title, category: body.category ?? '', unitId: body.unitId, price: typeof body.price === 'string' ? body.price.trim() : body.price, description: body.description ?? '', archived: body.archived === '1' || body.archived === true };
-    if (body.priceTrackingPresented === '1' || ['priceTrackingEnabled', 'priceTrackingQuery', 'priceTrackingSourceUrls'].some((key) => Object.hasOwn(body, key))) {
+    if (body.priceTrackingPresented === '1' || ['priceTrackingEnabled', 'priceTrackingQuery', 'priceTrackingMatchTitle', 'priceTrackingSourceUrls', 'priceTrackingPackageQuantity', 'priceTrackingAllowAnyDimensions', 'priceTrackingCoverageM2PerLitre', 'priceTrackingPackageSizeValue'].some((key) => Object.hasOwn(body, key))) {
       values.priceTracking = body.type === 'material' ? {
         enabled: body.priceTrackingEnabled === '1' || body.priceTrackingEnabled === true,
         query: typeof body.priceTrackingQuery === 'string' ? body.priceTrackingQuery.trim() : '',
+        ...(Object.hasOwn(body, 'priceTrackingMatchTitle') ? { matchTitle: typeof body.priceTrackingMatchTitle === 'string' ? body.priceTrackingMatchTitle.trim() : body.priceTrackingMatchTitle } : {}),
+        ...(Object.hasOwn(body, 'priceTrackingPackageQuantity') ? { packageQuantity: body.priceTrackingPackageQuantity } : {}),
+        ...(body.priceTrackingDimensionsPresented === '1' || Object.hasOwn(body, 'priceTrackingAllowAnyDimensions') ? { allowAnyDimensions: body.priceTrackingAllowAnyDimensions === '1' || body.priceTrackingAllowAnyDimensions === true } : {}),
+        ...(Object.hasOwn(body, 'priceTrackingCoverageM2PerLitre') ? { coverageM2PerLitre: body.priceTrackingCoverageM2PerLitre,
+          coatingLayers: body.priceTrackingCoatingLayers, coverageSourceUrl: body.priceTrackingCoverageSourceUrl } : {}),
+        ...(Object.hasOwn(body, 'priceTrackingPackageSizeValue') ? { packageSizeValue: body.priceTrackingPackageSizeValue,
+          packageSizeUnits: Array.isArray(body.priceTrackingPackageSizeUnits) ? body.priceTrackingPackageSizeUnits : typeof body.priceTrackingPackageSizeUnits === 'string' ? [body.priceTrackingPackageSizeUnits] : [] } : {}),
         sourceUrls: typeof body.priceTrackingSourceUrls === 'string' ? body.priceTrackingSourceUrls.split(/\r?\n/u).map((value) => value.trim()).filter(Boolean) : [],
-      } : { enabled: false, query: '', sourceUrls: [] };
+      } : { enabled: false, query: '', matchTitle: '', sourceUrls: [] };
     }
     let revision;
     if (req.params.id) {

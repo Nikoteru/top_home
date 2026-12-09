@@ -59,12 +59,6 @@
           <h2 class="section-title" id="home-projects-title"><%= homeHeadings.projects %></h2>
           <div class="home-projects__actions">
             <a href="/projects" class="home-projects__all">Все проекты <span aria-hidden="true">↗</span></a>
-            <% if (homeHouses.length > 1) { %>
-              <div class="home-projects__controls" hidden>
-                <button class="home-projects__arrow" type="button" data-project-step="-1" aria-controls="home-projects-track" aria-label="Предыдущий проект"><span aria-hidden="true">←</span></button>
-                <button class="home-projects__arrow home-projects__arrow--next" type="button" data-project-step="1" aria-controls="home-projects-track" aria-label="Следующий проект"><span aria-hidden="true">→</span></button>
-              </div>
-            <% } %>
           </div>
         </div>
         <div class="home-projects__track" id="home-projects-track" role="group" aria-label="Карточки проектов">
@@ -72,12 +66,6 @@
             <%- include('partials/project-card', { house, showDescription: true }) %>
           <% }); %>
         </div>
-        <% if (homeHouses.length > 1) { %>
-          <div class="home-projects__pagination" hidden>
-            <div class="home-projects__positions" role="group" aria-label="Выбор позиции"></div>
-            <span class="home-projects__position" aria-live="polite" aria-atomic="true"></span>
-          </div>
-        <% } %>
       </section>
     <% } %>
 
@@ -161,7 +149,6 @@
   <%- include('partials/footer') %>
 
   <script src="/js/main.js"></script>
-  <% if (homeHouses.length > 1) { %><script src="/js/home-projects.js" defer></script><% } %>
   <script src="/js/form-validation.js"></script>
 </body>
 </html>

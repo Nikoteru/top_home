@@ -23,7 +23,7 @@
     </div>
   </div>
   <div class="container footer-bottom">
-    <span>© <%= new Date().getFullYear() %> Ладога. Все права защищены.</span>
+    <span>© <%= new Date().getFullYear() %> <%= typeof branding === 'undefined' ? 'Флоэма' : branding.SITE_NAME %>. Все права защищены.</span>
     <a href="/admin" class="footer-admin-link">Вход для администратора</a>
   </div>
 </footer>

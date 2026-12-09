@@ -1,7 +1,7 @@
 {
-  "name": "ladoga",
+  "name": "floema",
   "version": "1.0.0",
-  "description": "Сайт строительной компании «Ладога» с каталогом домов и административной панелью",
+  "description": "Сайт строительной компании «Флоэма» с каталогом домов и административной панелью",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -11,6 +11,10 @@
     "catalog:import": "node scripts/import-estimate-catalog.js",
     "prices:migrate": "node scripts/migrate-material-prices.js",
     "prices:history:migrate": "node scripts/migrate-material-price-history.js",
+    "prices:units:migrate": "node scripts/migrate-material-units.js",
+    "prices:configure": "node scripts/configure-material-pricing.js",
+    "prices:packages:migrate": "node scripts/migrate-senezh-packages.js",
+    "prices:am:migrate": "node scripts/migrate-izospan-am.js",
     "expenses:migrate": "node scripts/migrate-expenses.js",
     "accounts:migrate": "node scripts/migrate-admin-roles.js",
     "accounts:create-manager": "node scripts/create-manager-account.js",

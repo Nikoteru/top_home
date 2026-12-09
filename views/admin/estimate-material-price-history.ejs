@@ -13,6 +13,8 @@
     const money = (value) => value === undefined || value === null || value === '' ? 'Не задана' : String(value) + ' ₽';
     const actorName = (actor) => actor?.type === 'robot' ? 'Робот обновления цен' : actor?.type === 'user' ? actor.username || 'Пользователь (имя не сохранено)' : 'Автор не определён';
     const roles = { admin: 'Администратор', superadmin: 'Суперадминистратор' };
+    const checkStatuses = { updated: 'Цена обновлена', unchanged: 'Цена подтверждена без изменений', skipped: 'Проверка пропущена', conflict: 'Позиция уже изменена', error: 'Ошибка проверки', failed: 'Ошибка проверки' };
+    const checkReasons = { aborted: 'Проверка остановлена', no_sources: 'Не найдены источники', search_failed: 'Не удалось найти предложения', captcha: 'Сайт запросил проверку посетителя', no_verified_offers: 'Нет подтверждённых предложений', fetch_failed: 'Не удалось открыть источник', extract_failed: 'Не удалось подтвердить цену на странице', page_limit: 'Достигнут лимит страниц', unit_mismatch: 'Не совпадает единица измерения', region_mismatch: 'Не подтверждена Московская область', not_enough_sources: 'Недостаточно независимых источников', price_change_too_large: 'Изменение цены превышает допустимое', disabled: 'Автообновление выключено', archived: 'Позиция в архиве' };
   %>
   <main class="container admin-main estimate-catalog-main">
     <div class="admin-section-header estimate-catalog-header">
@@ -27,7 +29,25 @@
       </div>
     </div>
 
-    <p class="estimate-prices-help">Здесь фиксируются изменения цены и их авторы. Время указано по Москве. Правки, сделанные до появления истории, могут отсутствовать.</p>
+    <section class="admin-card estimate-price-check" aria-labelledby="latest-price-check-title">
+      <div class="estimate-catalog-results-heading">
+        <h2 id="latest-price-check-title" class="estimate-catalog-section-title">Последняя проверка роботом</h2>
+        <% if (latestCheck) { %><span class="estimate-price-status"><%= Object.hasOwn(checkStatuses, latestCheck.status) ? checkStatuses[latestCheck.status] : latestCheck.status || 'Статус не указан' %></span><% } %>
+      </div>
+      <% if (latestCheck) { %>
+        <dl class="estimate-material-history-details">
+          <div><dt>Время проверки</dt><dd><time datetime="<%= latestCheck.checkedAt %>"><%= priceTime(latestCheck.checkedAt) %> МСК</time></dd></div>
+          <div><dt>Причина</dt><dd><%= Object.hasOwn(checkReasons, latestCheck.reason) ? checkReasons[latestCheck.reason] : latestCheck.reason || 'Причина не указана.' %></dd></div>
+        </dl>
+        <% if (latestCheck.conversion) { %><%- include('../partials/material-price-conversion', { conversion: latestCheck.conversion, price: latestCheck.newPrice }) %><% } %>
+      <% } else { %>
+        <p>Проверок роботом пока нет.</p>
+      <% } %>
+      <p><a class="estimate-price-link" href="/admin/estimate-catalog/prices?catalogId=<%= encodeURIComponent(entry.id) %>">Журнал проверок этого материала</a></p>
+    </section>
+
+    <h2 class="estimate-catalog-section-title">Изменения цены</h2>
+    <p class="estimate-prices-help">Здесь фиксируются только фактические изменения цены и их авторы. Проверка без изменения цены не добавляет запись в историю. Время указано по Москве. Правки, сделанные до появления истории, могут отсутствовать.</p>
     <% if (before) { %><p><a class="estimate-price-link" href="/admin/estimate-catalog/<%= encodeURIComponent(entry.id) %>/history">К последним изменениям</a></p><% } %>
 
     <% if (!history.length) { %>
@@ -51,9 +71,11 @@
               <div><dt>Кто изменил</dt><dd><%= actorName(change.actor) %><% if (change.actor?.type === 'user' && roles[change.actor.role]) { %><span class="field-hint"><%= roles[change.actor.role] %></span><% } %></dd></div>
               <div><dt>Единица измерения</dt><dd><% if (previousUnit !== nextUnit) { %><%= previousUnit || '—' %> → <%= nextUnit || '—' %><% } else { %><%= nextUnit || '—' %><% } %></dd></div>
               <% if (change.reason) { %><div><dt>Основание</dt><dd><%= change.reason %></dd></div><% } %>
+              <% if (change.taxStatus) { %><div><dt>НДС поставщика</dt><dd><%= change.taxStatus === 'not-stated' ? 'Не указан поставщиком' : 'Включён в цену' %></dd></div><% } %>
               <% if (change.catalogTitle && change.catalogTitle !== entry.title) { %><div><dt>Наименование при изменении</dt><dd><%= change.catalogTitle %></dd></div><% } %>
               <% if (change.source) { %><div><dt>Источник</dt><dd><a class="estimate-price-link" href="<%= change.source.href %>" target="_blank" rel="noopener noreferrer"><%= change.sourceTitle || change.source.label %></a></dd></div><% } %>
             </dl>
+            <% if (change.conversion) { %><%- include('../partials/material-price-conversion', { conversion: change.conversion, price: change.newPrice }) %><% } %>
             <% if (change.timeBasis === 'check-start') { %><p class="field-hint">Для этой записи сохранено время начала автоматической проверки.</p><% } %>
           </article>
         <% }); %>

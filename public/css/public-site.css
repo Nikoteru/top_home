@@ -398,7 +398,12 @@ body { font-family: Manrope, 'Segoe UI', sans-serif; line-height: 1.55; }
 .home-section-head p { max-width: 58ch; margin: 8px 0 0; color: var(--text-muted); }
 .home-section-head .btn, .home-design .btn { gap: 9px; }
 
-.home-projects { --project-gap: clamp(16px, 2vw, 28px); --project-columns: 2; }
+.home-projects {
+  --project-gap: clamp(16px, 2vw, 28px);
+  --project-columns: 2;
+  max-width: 1800px;
+  padding-inline: clamp(20px, 2.25vw, 40px);
+}
 .home-projects__head { align-items: center; gap: 14px 24px; }
 .home-projects__head .section-title { font-size: clamp(32px, 4.1vw, 58px); }
 .home-projects__head > .home-projects__actions {
@@ -432,25 +437,14 @@ body { font-family: Manrope, 'Segoe UI', sans-serif; line-height: 1.55; }
   grid-template-columns: repeat(var(--project-columns), minmax(0, 1fr));
   gap: var(--project-gap);
 }
-.home-projects__track:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius); }
-.home-projects[data-carousel-ready] .home-projects__track {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: calc((100% - (var(--project-columns) - 1) * var(--project-gap)) / var(--project-columns));
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  scroll-snap-type: x mandatory;
-}
 .home-projects .house-card {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: clamp(14px, 1.5vw, 22px);
   background: #fff;
-  scroll-snap-align: start;
 }
 .home-projects .house-card:hover { border-color: #a9c1ad; box-shadow: none; transform: none; }
-.home-projects .house-card__image { aspect-ratio: 16 / 10; }
+.home-projects .house-card__image { aspect-ratio: 3 / 2; }
 .home-projects .house-card__image:focus-visible { outline-offset: -4px; }
 .home-projects .house-card__body { padding: clamp(17px, 2.25vw, 32px); }
 .home-projects .house-card__body h3 { font-size: clamp(23px, 2.35vw, 36px); }
@@ -458,54 +452,6 @@ body { font-family: Manrope, 'Segoe UI', sans-serif; line-height: 1.55; }
 .home-projects .house-card__body p { max-width: 48ch; font-size: 15px; }
 .home-projects .house-card__body > .btn { gap: 12px; border-radius: 999px; }
 .home-projects .house-card__body > .btn::after { content: '→' / ''; font-size: 17px; }
-.home-projects__pagination:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: clamp(10px, 1.5vw, 18px);
-}
-.home-projects__positions { display: flex; flex-wrap: wrap; gap: 2px; }
-.home-projects__positions button {
-  display: grid;
-  place-items: center;
-  width: clamp(26px, 3.1vw, 42px);
-  height: 44px;
-  padding: 4px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.home-projects__positions button::before {
-  content: '';
-  width: 100%;
-  height: 4px;
-  border-radius: 999px;
-  background: #c9d7ca;
-  transition: background .2s ease;
-}
-.home-projects__positions button:is(:hover, [aria-current="true"])::before { background: var(--accent); }
-.home-projects__controls:not([hidden]) { display: flex; flex: none; align-items: center; gap: clamp(6px, .9vw, 12px); }
-.home-projects__position { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.home-projects__arrow {
-  display: grid;
-  width: clamp(44px, 4vw, 56px);
-  height: clamp(44px, 4vw, 56px);
-  place-items: center;
-  padding: 0;
-  border: 1px solid #cfdad1;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--accent-dark);
-  font: inherit;
-  font-size: 23px;
-  cursor: pointer;
-  transition: background .2s ease, border-color .2s ease;
-}
-.home-projects__arrow--next { border-color: var(--accent-dark); background: var(--accent-dark); color: #fff; }
-.home-projects__arrow:hover { border-color: var(--accent); }
-.home-projects__arrow--next:hover { background: var(--accent); }
-.home-projects__arrow[aria-disabled="true"] { border-color: var(--line); background: var(--bg-soft); color: var(--text-muted); cursor: default; }
 
 .home-stages { background: var(--bg-soft); }
 .home-stages-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--site-gap); }
@@ -997,6 +943,6 @@ html:has(.calc-filter-dialog[open]) { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, .house-card, .house-card__image img, .calc-project__image img { transition: none; }
-  .home-projects__all span, .home-projects__arrow, .home-projects__positions button::before { transition: none; }
+  .home-projects__all span { transition: none; }
   .gallery-step { transition: none; }
 }

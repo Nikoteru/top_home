@@ -18,7 +18,7 @@ function publicMain(html) {
   return main[1];
 }
 
-test('central-office contacts are editable, location-safe and use one company with working enquiries', async (t) => {
+test('central-office contacts are editable, location-safe and use personal requisites with working enquiries', async (t) => {
   let state = structuredClone(require('../src/data/content.json'));
   state.contacts = {
     phone: '+7 (495) 123-45-67', email: 'office@example.test', address: 'Москва, Тестовая улица, 7',
@@ -86,14 +86,42 @@ test('central-office contacts are editable, location-safe and use one company wi
     assert.match(officeLink, /aria-current="page"/);
   }
 
+  const legacyRequisites = {
+    companyName: 'Старая тестовая организация', kpp: '777777777', ogrn: '8888888888888',
+    legalAddress: 'Старый адрес организации, 99', bankName: 'Тестовый банк прежних реквизитов',
+  };
+  state.contacts.requisites = structuredClone(legacyRequisites);
+  const legacyRequisitesPage = await fetch(origin + officePath);
+  assert.equal(legacyRequisitesPage.status, 200);
+  const legacyMain = publicMain(await legacyRequisitesPage.text());
+  assert.match(legacyMain, /Реквизиты физического лица/);
+  assert.ok(legacyMain.includes(legacyRequisites.bankName), 'bank details remain usable without a person name');
+  for (const field of ['companyName', 'kpp', 'ogrn', 'legalAddress']) {
+    assert.ok(!legacyMain.includes(legacyRequisites[field]), `legacy ${field} is not published as personal data`);
+  }
+
   const adminPage = await fetch(origin + '/admin/contacts', { headers: adminHeaders });
   assert.equal(adminPage.status, 200);
   const adminHtml = await adminPage.text();
-  for (const name of ['latitude', 'longitude', 'mapZoom', 'requisites[companyName]', 'requisites[inn]']) {
+  for (const name of [
+    'latitude', 'longitude', 'mapZoom', 'requisites[fullName]', 'requisites[inn]', 'requisites[address]',
+    'requisites[bankName]', 'requisites[bik]', 'requisites[account]', 'requisites[correspondentAccount]', 'requisites[description]',
+  ]) {
     assert.ok(adminHtml.includes(`name="${name}"`), `editable ${name}`);
   }
+  assert.match(adminHtml, /Реквизиты физического лица/);
+  assert.match(adminHtml, /Счёт получателя/);
+  for (const field of ['companyName', 'kpp', 'ogrn', 'legalAddress']) {
+    assert.ok(!adminHtml.includes(`name="requisites[${field}]"`), `legacy ${field} is not editable`);
+    assert.ok(!adminHtml.includes(legacyRequisites[field]), `legacy ${field} is not reused in a personal field`);
+  }
+  const fullNameInput = adminHtml.match(/<input\b(?=[^>]*name="requisites\[fullName\]")[^>]*>/)[0];
+  assert.match(fullNameInput, /value=""/, 'the organisation name is not converted into a person name');
+  assert.doesNotMatch(fullNameInput, /\brequired\b/, 'a person name remains optional');
 
   const newAddress = 'Москва, Тестовая улица, 19 <img src=x onerror=alert(1)>';
+  const personFullName = 'Тестовый Получатель & Пример <script>alert(2)</script>';
+  const personAddress = 'Тестоград, Условная улица, 4 <img src=x onerror=alert(2)>';
   const updated = await submitAdmin({
     phone: '+7 (495) 765-43-21', email: 'hello@example.test', address: newAddress,
     officeTitle: 'Центральный офис', pageIntro: 'Добро пожаловать <script>alert(1)</script>',
@@ -102,35 +130,48 @@ test('central-office contacts are editable, location-safe and use one company wi
     directionsIntro: 'Выберите удобный маршрут',
     carDirections: 'Въезд со стороны площади.\nПарковка у входа.',
     transportDirections: 'От метро пешком пять минут.', directionsUrl: 'https://example.test/office-directions.pdf',
-    'requisites[companyName]': 'ООО «Дом & дело»', 'requisites[inn]': '0123456789',
-    'requisites[kpp]': '123456789', 'requisites[ogrn]': '1234567890123',
-    'requisites[legalAddress]': 'Москва, Тестовая улица, 19',
+    'requisites[fullName]': `  ${personFullName}  `, 'requisites[inn]': '001234567890',
+    'requisites[address]': `  ${personAddress}  `,
     'requisites[bankName]': 'Тестовый банк', 'requisites[bik]': '012345678',
-    'requisites[account]': '01234567890123456789', 'requisites[correspondentAccount]': '98765432109876543210',
-    'requisites[description]': 'Проектирование и строительство домов',
+    'requisites[account]': '01234567890123456789', 'requisites[correspondentAccount]': '09876543210987654321',
+    'requisites[description]': 'Условное назначение платежа',
   });
   assert.equal(updated.status, 302);
   assert.equal(updated.headers.get('location'), '/admin/contacts?saved=1');
   assert.equal(saveCount, 1);
   assert.equal(state.contacts.crmReference, 'preserve-contact-metadata');
-  assert.equal(Array.isArray(state.contacts.requisites), false, 'there is one requisites object, not a company list');
-  assert.equal(state.contacts.requisites.inn, '0123456789', 'identifiers retain leading zeroes');
+  assert.equal(Array.isArray(state.contacts.requisites), false, 'personal requisites are stored in one object');
+  assert.equal(state.contacts.requisites.fullName, personFullName);
+  assert.equal(state.contacts.requisites.address, personAddress, 'the personal address is separate from the office address');
+  assert.equal(state.contacts.requisites.inn, '001234567890', 'identifiers retain leading zeroes');
+  assert.equal(state.contacts.requisites.bik, '012345678');
   assert.equal(state.contacts.requisites.account, '01234567890123456789');
+  assert.equal(state.contacts.requisites.correspondentAccount, '09876543210987654321');
   assert.deepEqual(state.houses, originalProjects, 'editing contacts does not change the projects');
 
   const published = await fetch(origin + officePath);
   assert.equal(published.status, 200);
   const publishedHtml = await published.text();
   const main = publicMain(publishedHtml);
-  assert.ok(main.includes('ООО «Дом &amp; дело»'));
-  assert.equal(main.split('ООО «Дом &amp; дело»').length - 1, 1, 'only one legal entity is displayed');
-  assert.ok(main.includes('0123456789'));
+  const escapedFullName = 'Тестовый Получатель &amp; Пример &lt;script&gt;alert(2)&lt;/script&gt;';
+  assert.equal(main.split(escapedFullName).length - 1, 1, 'the escaped person name is displayed once');
+  assert.ok(main.includes('Тестоград, Условная улица, 4 &lt;img src=x onerror=alert(2)&gt;'));
+  assert.match(main, /Реквизиты физического лица/);
+  assert.match(main, /Счёт получателя/);
+  for (const field of ['companyName', 'kpp', 'ogrn', 'legalAddress']) {
+    assert.ok(!main.includes(legacyRequisites[field]), `legacy ${field} stays hidden after saving personal requisites`);
+  }
+  assert.ok(main.includes('001234567890'));
+  assert.ok(main.includes('Тестовый банк'));
+  assert.ok(main.includes('012345678'));
   assert.ok(main.includes('01234567890123456789'));
+  assert.ok(main.includes('09876543210987654321'));
+  assert.ok(main.includes('Условное назначение платежа'));
   assert.ok(main.includes('Пн–Пт 10:00–19:00'));
   assert.ok(main.includes('Въезд со стороны площади.'));
   assert.ok(main.includes('От метро пешком пять минут.'));
   assert.ok(main.includes('https://example.test/office-directions.pdf'));
-  assert.doesNotMatch(publishedHtml, /<img src=x onerror=alert\(1\)>|<script>alert\(1\)<\/script>/);
+  assert.doesNotMatch(publishedHtml, /<img src=x onerror=alert\([12]\)>|<script>alert\([12]\)<\/script>/);
   const publishedMap = mapUrl(main);
   assert.equal(publishedMap.hostname, 'www.google.com');
   assert.equal(publishedMap.searchParams.get('q').replace(/\s+/g, ''), '55.7522,37.6156');
@@ -144,8 +185,12 @@ test('central-office contacts are editable, location-safe and use one company wi
     { latitude: '55', longitude: '-181' },
     { mapZoom: 'Infinity' },
     { directionsUrl: 'javascript:alert(1)' },
+    { 'requisites[fullName][invalid]': 'object' },
+    { 'requisites[address][invalid]': 'object' },
+    { 'requisites[fullName]': 'x'.repeat(301) },
+    { 'requisites[address]': 'x'.repeat(1001) },
   ]) {
-    const invalid = await submitAdmin({ phone: state.contacts.phone, ...badValues });
+    const invalid = await submitAdmin({ phone: '+7 (495) 000-00-00', ...badValues });
     assert.equal(invalid.status, 400, JSON.stringify(badValues));
     assert.deepEqual(state, beforeInvalid, 'invalid contact updates are atomic');
   }
@@ -157,6 +202,15 @@ test('central-office contacts are editable, location-safe and use one company wi
   const expectedAfterOldForm = { ...newFields, phone: '+7 (495) 333-22-11', email: 'updated@example.test', address: 'Москва, Новый адрес, 5' };
   assert.deepEqual(state.contacts, expectedAfterOldForm, 'previously opened three-field forms preserve office settings and requisites');
   assert.equal(saveCount, 2);
+
+  const clearedName = await submitAdmin({ 'requisites[fullName]': '' });
+  assert.equal(clearedName.status, 302, 'a person name can be left blank');
+  assert.equal(state.contacts.requisites.fullName, '');
+  assert.equal(state.contacts.requisites.account, '01234567890123456789');
+  const namelessMain = publicMain(await (await fetch(origin + officePath)).text());
+  assert.ok(!namelessMain.includes(escapedFullName));
+  assert.ok(namelessMain.includes('01234567890123456789'), 'bank details remain visible without a person name');
+  assert.equal(saveCount, 3);
 
   const valid = await submitEnquiry({ name: '  Посетитель офиса  ', email: 'visitor@example.test', message: 'Хочу обсудить проект дома и время встречи.', consent: '1' });
   assert.equal(valid.status, 302);

@@ -24,6 +24,17 @@ function fixture(t) {
 }
 const importRow = (row, overrides = {}) => ({ ...values, unit: 'шт.', source: { key: `file:row:${row}`, name: 'catalog.xlsx', sheet: 'Смета', row }, ...overrides });
 
+test('robot history preserves the truthful VAT basis without adding tax claims to manual changes', () => {
+  const current = { ...values, id: 'tax-material', revision: 1 };
+  const saved = { ...current, price: '20', revision: 2 };
+  const input = { current, saved, actor: ROBOT_ACTOR, unitValue: 'шт.', taxStatus: 'not-stated' };
+  const event = buildPriceHistoryEvent(input);
+  assert.equal(event.taxStatus, 'not-stated');
+  assert.equal(normalizeEvent(event).taxStatus, 'not-stated');
+  assert.throws(() => buildPriceHistoryEvent({ ...input, taxStatus: 'invented' }));
+  assert.equal(buildPriceHistoryEvent({ ...input, actor: user }).taxStatus, undefined);
+});
+
 test('manual history records exact prices and trusted actor, skips equivalent decimals and captures clearing', async (t) => {
   const { catalog, history } = fixture(t);
   const created = catalog.saveCatalogEntry(null, null, { ...values, actor: { type: 'robot', id: 'forged' } }, { actor: user });
@@ -129,6 +140,15 @@ test('robot writes one immutable event tied to its exact successful check and ba
   assert.equal(prices.getPriceChecks()[0].appliedAt, event.changedAt);
   assert.equal(history.migratePriceHistory({ apply: true }).inserted, 0);
   assert.equal(history.getPriceHistory(created.id).length, 2);
+});
+
+test('conversion calculations belong to robot history only and malformed metadata is rejected', () => {
+  const conversion = { sourcePrice: '120', sourceUnit: 'кг', targetUnit: 'шт.', factor: '0.1', quantityPerSourceUnit: '10', formula: '120 / 10 = 12' };
+  const base = { catalogId: 'material', changedAt: '2026-12-05T03:00:00.000Z', oldPrice: '10', newPrice: '12', catalogRevision: 2, conversion };
+  assert.equal(normalizeEvent({ ...base, actor: user }).conversion, undefined, 'manual price edits never inherit a robot calculation');
+  assert.deepEqual(normalizeEvent({ ...base, actor: ROBOT_ACTOR }).conversion,
+    require('../src/utils/materialPriceConversion').normalizeMaterialPriceConversion(conversion));
+  assert.throws(() => normalizeEvent({ ...base, actor: ROBOT_ACTOR, conversion: { ...conversion, factor: '0' } }), /пересчёт|пересчет/u);
 });
 
 test('file backfill only records actually updated apply checks and labels incomplete historical snapshots honestly', (t) => {

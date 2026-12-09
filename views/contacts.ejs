@@ -87,10 +87,10 @@
       </div>
     </section>
     <section class="container contacts-requisites" aria-labelledby="requisites-title">
-      <h2 id="requisites-title">Реквизиты</h2>
-      <% if (officeContacts.requisites.companyName || officeContacts.requisitesRows.length || officeContacts.requisites.description) { %>
+      <h2 id="requisites-title">Реквизиты физического лица</h2>
+      <% if (officeContacts.requisites.fullName || officeContacts.requisitesRows.length || officeContacts.requisites.description) { %>
         <div class="contacts-company">
-          <% if (officeContacts.requisites.companyName) { %><h3><%= officeContacts.requisites.companyName %></h3><% } %>
+          <% if (officeContacts.requisites.fullName) { %><h3><%= officeContacts.requisites.fullName %></h3><% } %>
           <% if (officeContacts.requisites.description) { %><p class="contacts-company__description"><%= officeContacts.requisites.description %></p><% } %>
           <dl class="contacts-company__details"><% officeContacts.requisitesRows.forEach(function(row) { %><div><dt><%= row.label %></dt><dd><%= row.value %></dd></div><% }); %></dl>
         </div>
