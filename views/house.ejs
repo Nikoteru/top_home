@@ -29,7 +29,7 @@
             <% if (house.price) { %><strong class="house-detail-price"><%= house.price %></strong><% } %>
           </div>
         </div>
-        <a href="#form" class="btn btn-accent">Получить презентацию</a>
+        <a href="#form" class="btn btn-accent">Получить смету</a>
       </header>
       <div class="house-detail-body">
         <div class="house-detail-main">
@@ -50,7 +50,7 @@
 
         <aside class="house-detail-side" id="form">
           <div class="house-detail-card">
-            <h2>Получить презентацию</h2>
+            <h2>Получить смету</h2>
             <p>Пришлём планировки и расчёт стоимости проекта.</p>
             <form action="/request" method="POST" class="side-form" data-lead-form novalidate>
               <input type="hidden" name="returnTo" value="/houses/<%= house.id %>">
