@@ -66,6 +66,14 @@
             <%- include('partials/project-card', { house, showDescription: true }) %>
           <% }); %>
         </div>
+        <div class="home-projects-cta-wrap">
+          <a class="home-projects-cta" href="/calculator">
+            <span class="home-projects-cta__label">Смотреть все проекты</span>
+            <span class="home-projects-cta__arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+            </span>
+          </a>
+        </div>
       </section>
     <% } %>
 
@@ -145,14 +153,6 @@
       returnTo: '/',
     }) %>
 
-    <div class="home-projects-cta-wrap">
-      <a class="home-projects-cta" href="/calculator">
-        <span class="home-projects-cta__label">Смотреть все проекты</span>
-        <span class="home-projects-cta__arrow" aria-hidden="true">
-          <svg viewBox="0 0 24 24" focusable="false"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
-        </span>
-      </a>
-    </div>
   </main>
 
   <%- include('partials/footer') %>
